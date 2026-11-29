@@ -13,4 +13,13 @@ void main() {
     expect(DraftStore.hasPngSignature(Uint8List(0)), isFalse);
     expect(DraftStore.hasPngSignature(Uint8List.fromList([1, 2, 3])), isFalse);
   });
+
+  test('Otomatik ve manuel tarama dosya isimleri ayrılır', () {
+    expect(DraftStore.filePrefix(ScanMethod.automatic), 'scan_auto_');
+    expect(DraftStore.filePrefix(ScanMethod.manual), 'scan_manual_');
+    expect(DraftStore.filePrefix(ScanMethod.legacy), 'crop_');
+    expect(DraftStore.methodForPath('/x/scan_auto_123.png'), ScanMethod.automatic);
+    expect(DraftStore.methodForPath('/x/scan_manual_123.png'), ScanMethod.manual);
+    expect(DraftStore.methodForPath('/x/crop_123.png'), ScanMethod.legacy);
+  });
 }
