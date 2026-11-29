@@ -4,6 +4,9 @@ import 'dart:typed_data';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+/// Taslakların dosya adında tutulan işlem türü.
+enum ScanMethod { automatic, manual, legacy }
+
 class DraftStore {
   DraftStore._();
 
@@ -24,18 +27,35 @@ class DraftStore {
     return true;
   }
 
-  static Future<String> saveCrop(Uint8List png) async {
+  static String filePrefix(ScanMethod method) => switch (method) {
+    ScanMethod.automatic => 'scan_auto_',
+    ScanMethod.manual => 'scan_manual_',
+    ScanMethod.legacy => 'crop_',
+  };
+
+  static ScanMethod methodForPath(String path) {
+    final basename = p.basename(path).toLowerCase();
+    if (basename.startsWith('scan_auto_')) return ScanMethod.automatic;
+    if (basename.startsWith('scan_manual_')) return ScanMethod.manual;
+    return ScanMethod.legacy;
+  }
+
+  /// Otomatik ve elle düzeltilmiş sonuçlar tek scan_drafts dizininde tutulur.
+  /// Eski crop_*.png dosyaları da listelemeye devam eder.
+  static Future<String> saveScan(
+    Uint8List png, {
+    required ScanMethod method,
+  }) async {
     if (!hasPngSignature(png)) {
       throw const FormatException('PNG görüntü verisi geçersiz.');
     }
     final folder = await _folder();
-    final fileName = 'crop_${DateTime.now().microsecondsSinceEpoch}.png';
+    final fileName = '${filePrefix(method)}${DateTime.now().microsecondsSinceEpoch}.png';
     final destination = File(p.join(folder.path, fileName));
     final staging = File('${destination.path}.writing');
 
     try {
       await staging.writeAsBytes(png, flush: true);
-      // Yarım yazılmış bir görüntü listeye alınmasın.
       await staging.rename(destination.path);
       return destination.path;
     } finally {
@@ -43,17 +63,25 @@ class DraftStore {
     }
   }
 
+  /// Eski çağıranlar için uyumluluk.
+  static Future<String> saveCrop(Uint8List png) =>
+      saveScan(png, method: ScanMethod.legacy);
+
   static Future<List<File>> listCrops() async {
     final folder = await _folder();
     final files = <File>[];
     await for (final entry in folder.list()) {
-      if (entry is File &&
-          p.basename(entry.path).startsWith('crop_') &&
-          p.extension(entry.path).toLowerCase() == '.png') {
-        files.add(entry);
+      if (entry is! File) continue;
+      final filename = p.basename(entry.path).toLowerCase();
+      if (p.extension(filename) != '.png') continue;
+      if (!filename.startsWith('crop_') &&
+          !filename.startsWith('scan_auto_') &&
+          !filename.startsWith('scan_manual_')) {
+        continue;
       }
+      files.add(entry);
     }
-    // Dosya adları zaman damgalı olduğundan son kaydedilen önce gelir.
+    // Yeni ve eski taslakları dosya zamanına göre sıralar.
     files.sort((a, b) => b.path.compareTo(a.path));
     return files;
   }
