@@ -38,7 +38,7 @@ Akilli-Belge-Tarayici/
 │   ├── is-planlari/
 │   │   └── Hafta_01.md ... Hafta_12.md
 │   └── ilerleme-raporlari/
-│       └── Hafta_01.md ... Hafta_07.md
+│       └── Hafta_01.md ... Hafta_08.md
 ├── tasarimlar/
 ├── ignore/
 └── src/
@@ -81,6 +81,7 @@ Akilli-Belge-Tarayici/
 | **5. Hafta** | 2–8 Kasım 2026 | Vize Prototipi | [Hafta_05.md](docs/ilerleme-raporlari/Hafta_05.md) |
 | **6. Hafta** | 9–15 Kasım 2026 | Kamera Modülü | [Hafta_06.md](docs/ilerleme-raporlari/Hafta_06.md) |
 | **7. Hafta** | 16–22 Kasım 2026 | Manuel Kırpma — Tamamlanma Raporu | [Hafta_07.md](docs/ilerleme-raporlari/Hafta_07.md) |
+| **8. Hafta** | 23–29 Kasım 2026 | Otomatik Belge Algılama ve Perspektif Düzeltme | [Hafta_08.md](docs/ilerleme-raporlari/Hafta_08.md) |
 
 ---
 
@@ -97,6 +98,12 @@ Akilli-Belge-Tarayici/
 
 [Scan App — Geliştirme günlüğü](https://rjhtctn.github.io/scan_app-mobile-programming-project/) sayfasında ürün tasarımı, kamera, Flutter arayüzü ve görüntü işleme çalışmaları hakkında Bayram Külter tarafından hazırlanan yazılar bulunmaktadır.
 
-## Mevcut geliştirme kapsamı (22 Kasım 2026)
+## Mevcut geliştirme kapsamı (29 Kasım 2026)
 
-Kamera ve fotoğraf önizleme, manuel dört nokta ile PNG maskeleme, dörtgen geometri kontrolleri ve yerel taslak kaydı kaynak kodda bulunmaktadır. Otomatik kenar algılama, perspektif dönüşümü, filtreler, PDF ve SQLite takip eden haftaların geliştirme hedefleridir.
+Kamera ve fotoğraf önizleme, OpenCV tabanlı otomatik belge köşesi arama, dört köşe ile manuel düzenleme, perspektif dönüşümü ve PNG taslaklarının cihazda saklanması kaynak kodda yer almaktadır. Otomatik algılama sonuç vermezse manuel seçim korunur. Farklı açılara ait test örnekleri ve kod düzeyinde test senaryoları eklenmiştir.
+
+9. haftanın hedefleri görüntü filtreleri ve ilk PDF çıktısıdır; SQLite ve çok sayfalı PDF sonraki haftalarda planlanmaktadır.
+
+- [8. hafta tamamlanma raporu](docs/ilerleme-raporlari/Hafta_08.md)
+- [8. hafta teknik blog yazısı](https://rjhtctn.github.io/scan_app-mobile-programming-project/blog/hafta-08.html)
+- [Flutter uygulaması çalıştırma notları](src/README.md)
