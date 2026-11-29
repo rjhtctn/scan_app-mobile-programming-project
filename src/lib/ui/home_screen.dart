@@ -66,7 +66,7 @@ class _HomeScreenState extends State<HomeScreen> {
         const SizedBox(height: 12),
         const SampleDocumentCards(),
         const SizedBox(height: 20),
-        const Text('Kırpma taslakları', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
+        const Text('Tarama taslakları', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
         if (_loading) const Center(child: CircularProgressIndicator()),
         if (!_loading && _drafts.isEmpty)
           const Padding(padding: EdgeInsets.all(16), child: Text('Henüz kırpılmış bir taslak yok.')),
