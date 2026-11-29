@@ -79,7 +79,11 @@ class _HomeScreenState extends State<HomeScreen> {
               fit: BoxFit.cover,
               errorBuilder: (_, __, ___) => const Icon(Icons.broken_image_outlined),
             ),
-            title: const Text('Kırpılmış belge'),
+            title: Text(switch (DraftStore.methodForPath(draft.path)) {
+              ScanMethod.automatic => 'Otomatik düzeltilmiş belge',
+              ScanMethod.manual => 'Manuel düzeltilmiş belge',
+              ScanMethod.legacy => 'Kırpılmış belge',
+            }),
             subtitle: const Text('Cihazda saklanan PNG taslağı'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => _openDraft(draft),
