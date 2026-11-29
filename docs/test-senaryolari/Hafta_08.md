@@ -1,6 +1,7 @@
 # 8. Hafta — Belge Algılama ve Perspektif Kontrol Senaryoları
 
-**Dönem:** 23–29 Kasım 2026  
+**Dönem:** 23–29 Kasım 2026
+
 **Sorumlu alan:** Yerel dosya yönetimi ve görüntü taslakları
 
 Bu senaryolar, cihaz testlerinde tek bir fotoğrafın algılama, elle düzeltme ve yerel dosya saklama zincirini kontrol etmek için oluşturulmuştur.

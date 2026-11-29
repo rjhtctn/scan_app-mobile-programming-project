@@ -1,6 +1,7 @@
 # Bir fotoğraftaki belgeyi nasıl otomatik buluyoruz?
 
-**Kapsanan hafta:** 23–29 Kasım 2026  
+**Kapsanan hafta:** 23–29 Kasım 2026
+
 **Yazar:** Bayram Külter
 
 Bir kitabın sayfasını veya masadaki bir formu telefonla fotoğrafladığımızda, ortaya çıkan görüntü yalnızca kağıdı içermez. Masanın dokusu, gölgeler, parmaklar ve kameranın açısı da aynı kadraja girer. Önceki haftada kullanıcının dört köşeyi sürükleyerek belge alanını seçebildiği bir ekran geliştirmiştik. Sekizinci haftada bu akışı bir adım ileriye taşıyıp **belge sınırını otomatik tahmin eden** ve seçilen bölgenin perspektifini düzelten bir yapı hazırladık.
