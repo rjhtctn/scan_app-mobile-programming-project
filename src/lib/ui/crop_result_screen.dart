@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../data/draft_store.dart';
+import 'filter_editor_screen.dart';
 
 class CropResultScreen extends StatelessWidget {
   const CropResultScreen({
@@ -42,10 +43,20 @@ class CropResultScreen extends StatelessWidget {
         ),
         SafeArea(child: Padding(
           padding: const EdgeInsets.all(12),
-          child: SizedBox(width: double.infinity, child: FilledButton(
-            onPressed: () => Navigator.of(context).popUntil((route) => route.isFirst),
-            child: const Text('Ana ekrana dön'),
-          )),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            SizedBox(width: double.infinity, child: FilledButton.icon(
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => FilterEditorScreen(imagePath: imagePath),
+              )),
+              icon: const Icon(Icons.tune_outlined),
+              label: const Text('Filtrele ve PDF oluştur'),
+            )),
+            const SizedBox(height: 8),
+            SizedBox(width: double.infinity, child: OutlinedButton(
+              onPressed: () => Navigator.of(context).popUntil((route) => route.isFirst),
+              child: const Text('Ana ekrana dön'),
+            )),
+          ]),
         )),
       ]),
     );
