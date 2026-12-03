@@ -1,7 +1,7 @@
 name: paperless
 description: Akilli Belge Tarayici - yerel Flutter prototipi
 publish_to: 'none'
-version: 0.8.0+8
+version: 0.9.0+9
 
 environment:
   sdk: ^3.14.0
@@ -13,6 +13,8 @@ dependencies:
   opencv_dart: ^2.3.3
   path_provider: ^2.1.6
   path: ^1.9.1
+  pdf: ^3.13.1
+  printing: ^5.15.1
 
 dev_dependencies:
   flutter_test:
