@@ -1,6 +1,8 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import '../data/draft_store.dart';
+import '../data/pdf_store.dart';
+import 'pdf_preview_screen.dart';
 import 'camera_screen.dart';
 import 'crop_result_screen.dart';
 import 'widgets/sample_document_cards.dart';
@@ -14,18 +16,22 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   List<File> _drafts = [];
+  List<File> _documents = [];
   bool _loading = true;
 
   @override
   void initState() {
     super.initState();
-    _loadDrafts();
+    _loadFiles();
   }
 
-  Future<void> _loadDrafts() async {
+  Future<void> _loadFiles() async {
     try {
       final drafts = await DraftStore.listCrops();
-      if (mounted) setState(() { _drafts = drafts; _loading = false; });
+      final documents = await PdfStore.listDocuments();
+      if (mounted) setState(() {
+        _drafts = drafts; _documents = documents; _loading = false;
+      });
     } catch (e) {
       if (mounted) {
         setState(() => _loading = false);
@@ -36,7 +42,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _openCamera() async {
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CameraScreen()));
-    if (mounted) await _loadDrafts();
+    if (mounted) await _loadFiles();
   }
 
   Future<void> _openDraft(File draft) async {
@@ -45,14 +51,30 @@ class _HomeScreenState extends State<HomeScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Taslak dosyası bulunamadı.')),
       );
-      await _loadDrafts();
+      await _loadFiles();
       return;
     }
     if (!mounted) return;
     await Navigator.of(context).push(MaterialPageRoute(
       builder: (_) => CropResultScreen(imagePath: draft.path),
     ));
-    if (mounted) await _loadDrafts();
+    if (mounted) await _loadFiles();
+  }
+
+  Future<void> _openPdf(File pdf) async {
+    if (!await pdf.exists()) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('PDF dosyası bulunamadı.')),
+      );
+      await _loadFiles();
+      return;
+    }
+    if (!mounted) return;
+    await Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => ScanPdfPreviewScreen(pdfPath: pdf.path),
+    ));
+    if (mounted) await _loadFiles();
   }
 
   @override
@@ -65,6 +87,19 @@ class _HomeScreenState extends State<HomeScreen> {
         const Text('Belgelerim', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
         const SizedBox(height: 12),
         const SampleDocumentCards(),
+        const SizedBox(height: 16),
+        const Text('PDF belgelerim', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
+        if (_loading) const Center(child: CircularProgressIndicator()),
+        if (!_loading && _documents.isEmpty)
+          const Padding(padding: EdgeInsets.all(16), child: Text('Henüz kaydedilmiş PDF belgesi yok.')),
+        for (final pdf in _documents)
+          Card(child: ListTile(
+            leading: const Icon(Icons.picture_as_pdf_outlined),
+            title: Text(pdf.uri.pathSegments.last),
+            subtitle: const Text('Cihazda saklanan tek sayfalı PDF'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => _openPdf(pdf),
+          )),
         const SizedBox(height: 20),
         const Text('Tarama taslakları', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
         if (_loading) const Center(child: CircularProgressIndicator()),
