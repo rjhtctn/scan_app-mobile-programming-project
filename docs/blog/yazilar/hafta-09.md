@@ -1,7 +1,9 @@
 # Belgedeki gölgeler neden zor? Filtrelerden PDF'ye bir tarama zinciri
 
-**Yazar:** Bayram Külter  
-**Çalışma dönemi:** 30 Kasım–6 Aralık 2026  
+**Yazar:** Bayram Külter
+
+**Çalışma dönemi:** 30 Kasım–6 Aralık 2026
+
 **Konu:** Görüntü iyileştirme, aydınlatma normalizasyonu ve tek sayfalı PDF
 
 Telefonla bir belgeyi tam karşıdan çekmek, fotoğrafın iyi bir tarama olduğu
