@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<!DOCTYPE html>
+
+<html lang="tr">
+<head>
+<meta charset="utf-8"/><meta content="width=device-width,initial-scale=1" name="viewport"/>
+<meta content="Gölge azaltma, adaptif eşikleme ve yerel tek sayfalı PDF: Bir belgeyi okunabilir kılmak için uyguladığımız işlem zinciri." name="description"/>
+<meta content="article" property="og:type"/><meta content="Belgedeki gölgeler neden zor? Filtrelerden PDF'ye bir tarama zinciri" property="og:title"/><meta content="Gölge azaltma, adaptif eşikleme ve yerel tek sayfalı PDF: Bir belgeyi okunabilir kılmak için uyguladığımız işlem zinciri." property="og:description"/>
+<meta content="Scan App" property="og:site_name"/><meta content="tr_TR" property="og:locale"/>
+<link href="https://rjhtctn.github.io/scan_app-mobile-programming-project/blog/hafta-09.html" rel="canonical"/><link href="assets/site.css" rel="stylesheet"/><link href="../logo/logo.png" rel="icon" type="image/png"/>
+<title>Belgedeki gölgeler neden zor? Filtrelerden PDF'ye bir tarama zinciri | Scan App</title>
+</head>
+<body>
+<a class="skip" href="#icerik">İçeriğe geç</a>
+<header><nav aria-label="Ana menü" class="nav wrap"><a class="brand" href="../index.html"><img alt="" height="42" src="../logo/logo.png" width="42"/> Scan App<span class="brand-dot">.</span></a><div class="navlinks"><a href="../index.html#yazilar">Yazılar</a><a href="../index.html#proje">Proje</a><a href="https://github.com/rjhtctn/scan_app-mobile-programming-project" rel="noopener" target="_blank">GitHub ↗</a></div></nav></header>
+<section class="article-head"><div class="article-intro wrap"><a class="back" href="../index.html#yazilar">← Geliştirme günlüğü</a><div class="eyebrow">Görüntü iyileştirme <span class="sep">/</span> 09. YAZI</div><h1>Belgedeki gölgeler neden zor? Filtrelerden PDF'ye bir tarama zinciri</h1><p class="dek">Gölge azaltma, adaptif eşikleme ve yerel tek sayfalı PDF: Bir belgeyi okunabilir kılmak için uyguladığımız işlem zinciri.</p><div class="byline"><img alt="" height="42" src="../logo/logo.png" width="42"/><div><strong>Bayram Külter</strong><span>Proje iletişimi · 8 dk okuma</span></div><div class="period">Çalışma dönemi: 30 Kasım–6 Aralık 2026</div></div></div></section>
+<main id="icerik"><article class="prose wrap"><p>Telefonla bir belgeyi tam karşıdan çekmek, fotoğrafın iyi bir tarama olduğu
+anlamına gelmiyor. Masadaki lambanın açısı, telefonu tutan elin gölgesi veya
+sayfa üzerindeki kırışıklıklar, beyaz kâğıdın bir bölümünü gri bir zemine
+dönüştürebiliyor. Özellikle küçük puntolu metinlerde bu fark, belgenin
+okunmasını zorlaştırıyor. Bu hafta, sekizinci haftanın perspektif düzeltme
+akışının ardından görüntünün <em>nasıl göründüğü</em> sorusuna odaklandık.</p>
+<h2>Aynı belgenin dört farklı görünümü</h2>
+<p>Belge işleme sırasında her zaman tek doğru filtre yok. Renkli bir faturada
+mühür veya imza bilgisini korumak için <strong>orijinal</strong> görüntü uygun olabilir.
+Gri tonlama renkli arka planı sadeleştirir. <strong>Siyah-beyaz</strong> modda amaç,
+özellikle metinleri açık bir zemin üzerinde okunaklı kılmaktır. <strong>Kontrast</strong>
+ayarında ise koyu ve açık tonlar arasındaki farkı artırırız.</p>
+<p>Bu dört seçeneği tek bir <code>DocumentFilters</code> modülünde topladık. Kullanıcı
+filtreler arasında geçiş yaptığında işlem daha önce filtrelenmiş görüntüye
+değil, <strong>orijinal perspektifi düzeltilmiş PNG</strong> dosyasına uygulanıyor. Böylece
+arka arkaya filtre değiştirmek görüntüde kademeli kalite kaybına yol açmıyor.</p>
+<h2>Neden sabit bir eşik değeri kullanmıyoruz?</h2>
+<p>Kâğıt üzerindeki bütün piksellerin aynı parlaklıkta olmadığını düşünelim.
+Sayfanın gölgeli tarafındaki beyaz pikselin değeri 145, aydınlık taraftaki
+bir harfin çevresindeki beyaz pikselin değeri 245 olabilir. Bütün görüntüye
+sabit bir eşik uygulandığında gölgeli bölümün önemli bir kısmı yanlışlıkla
+siyahlaşabilir.</p>
+<p>Bu nedenle siyah-beyaz görünümde <strong>adaptif eşikleme</strong> (adaptive thresholding)
+kullanıyoruz. OpenCV, eşik değerini görüntünün tamamı için tek seferde
+belirlemek yerine her pikselin yakın çevresindeki parlaklık değerlerine göre
+hesaplar. Bu yaklaşım hem gölgeli hem aydınlık bölümlerde metnin ayrışmasına
+yardımcı olabilir.</p>
+<h2>Gölge giderme yerine neden aydınlatma normalizasyonu diyoruz?</h2>
+<p>Fotoğraftaki bir gölgeyi geriye dönük olarak bütünüyle silmek her zaman
+mümkün değil. Gölgenin altında kalan bir yazının bilgisi sensör tarafından
+hiç kaydedilmemişse yazılım onu geri getiremez. Bu nedenle hedefi gölgeyi
+<strong>azaltmak</strong> ve sayfanın aydınlatmasını daha dengeli hâle getirmek olarak
+belirledik.</p>
+<p>Algoritma önce görüntüyü gri tonlamaya dönüştürüyor. Ardından geniş
+çekirdekli bir <strong>Gaussian blur</strong> ile sayfanın yavaş değişen arka plan
+aydınlatmasını tahmin ediyor. Son adımda görüntünün her piksel değeri,
+bulunduğu bölgenin tahmini arka planına göre yeniden ölçekleniyor:</p>
+<p><code>düzeltilmiş ≈ orijinal / tahmini_aydınlatma × 235</code></p>
+<p>Bu işlem yerel aydınlatma farklarını azaltmayı amaçlıyor. Koyu yazı ve çizgi
+gibi ayrıntılar, geniş alanlı bir bulanıklaştırmaya göre çok daha hızlı
+değiştiğinden işlem sırasında görece korunabiliyor. Ancak çok sert gölgelerde,
+parlak yüzeylerde ve kıvrımlı sayfalarda sonuç değişebilir.</p>
+<p>Bu sürümde gölge azaltma <strong>gri tonlamalı sonuç</strong> üretiyor. Renkleri koruyan
+aydınlatma düzeltmesi daha farklı bir işlem hattı gerektirir; kullanıcı
+arayüzünde bu ayrımı görünür tutuyoruz.</p>
+<h2>Bir filtreyi önizlemeden PDF'ye taşımak</h2>
+<p>Görüntüyü iyileştiren algoritmanın ürettiği şey yine bir piksel dizisi.
+<code>FilterEditorScreen</code> kullanıcının seçtiği filtreyi ve gölge azaltma durumunu
+takip ediyor, görüntünün yeni PNG önizlemesini gösteriyor. Her seçimin
+kaynak dosyaya zarar vermemesi için düzenleme sonucu bellek üzerinde tutuluyor.</p>
+<p>Kullanıcı sonucu beğendiğinde <strong>PDF oluştur</strong> komutuyla bu PNG tek bir A4
+sayfasına yerleştiriliyor. Sayfanın görüntü alanını aşmamak için görüntü
+orantılı biçimde sığdırılıyor. Dileyen kullanıcı sayfanın alt kısmına küçük
+bir <code>SCAN APP</code> filigranı ekleyebiliyor. Filigran PNG'ye değil, PDF sayfasına
+uygulanıyor; bu nedenle kaynak taslak bozulmuyor.</p>
+<h2>Dosyanın kaybolmaması da işin bir parçası</h2>
+<p>Üretilen PDF'yi doğrudan son adına yazmak yerine önce geçici bir
+<code>.writing</code> dosyası oluşturuyoruz. Yazma işlemi tamamlanınca dosya <code>scan_</code>
+ile başlayan kalıcı adına taşınıyor. Böylece yarım kalan bir kayıt,
+kullanıcının belge listesinde tamamlanmış bir PDF gibi görünmüyor.</p>
+<p>Uygulama açıldığında <code>scan_pdfs</code> klasörü taranıyor. Yalnızca <code>.pdf</code> uzantısı
+taşıyan ve <code>%PDF-</code> imzasıyla başlayan dosyalar listeleniyor. PDF önizleme
+ekranı aynı dosyayı açarak görüntüleme, paylaşma ve yazdırma seçeneklerini
+sunuyor.</p>
+<h2>Sıradaki soru: Birden fazla sayfa nasıl yönetilecek?</h2>
+<p>Tek sayfalı PDF, belge tarama zincirinin önemli bir aşaması. Ancak sözleşme,
+ödev veya ders notu çoğu zaman birkaç sayfadan oluşuyor. Önümüzdeki
+çalışmada tek bir fotoğrafı işlemekten çok, birden fazla sayfayı ekleme,
+sıralama ve tek PDF içinde birleştirme problemini ele alacağız.</p>
+<p>Bu haftanın kodunda görüntü filtreleri, gölge azaltma, PDF oluşturma ve
+yerel kayıt için ayrı modüller bulunuyor. Birim testleri de eklendi; gerçek
+Android cihaz üzerinde kamera ve PDF görüntüleyiciyle uçtan uca kontrol
+ayrıca yapılacak.</p>
+</article><section class="article-foot wrap"><div class="foot-meta"><span>SCAN APP / GELİŞTİRME GÜNLÜĞÜ</span><p>Belge tarama deneyimini tasarımdan uygulamaya taşıyan haftalık yazılar.</p></div><div class="prevnext"><a href="hafta-08.html">← Önceki yazı</a><a href="../index.html#yazilar">Tüm yazılar</a></div></section></main>
+<footer><div class="wrap footer-in"><span>© Scan App · Mobile Programming, 2026–2027 Güz</span><a href="https://github.com/rjhtctn/scan_app-mobile-programming-project">GitHub repository ↗</a></div></footer>
+</body></html>
