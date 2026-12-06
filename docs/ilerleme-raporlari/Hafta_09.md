@@ -1,7 +1,9 @@
 # 9. Hafta İlerleme Raporu
 
-**Tarih aralığı:** 30 Kasım–6 Aralık 2026  
-**Konu:** Görüntü filtreleri, gölge azaltma ve tek sayfalı PDF  
+**Tarih aralığı:** 30 Kasım–6 Aralık 2026
+
+**Konu:** Görüntü filtreleri, gölge azaltma ve tek sayfalı PDF
+
 **Ekip:** Rojhat Çetin, Yusuf Emre Gözcü, Bayram Külter
 
 ## Haftanın hedefi
@@ -61,5 +63,6 @@ entegrasyonlarının birlikte çalışması ayrıca test edilecektir.
 Onuncu haftada çok sayfalı PDF oluşturma, sayfa ekleme/çıkarma ve sıralama
 arayüzüne odaklanılacak.
 
-**Teknik blog:** [9. hafta — Belgedeki gölgeler neden zor?](../blog/hafta-09.html)  
+**Teknik blog:** [9. hafta — Belgedeki gölgeler neden zor?](../blog/hafta-09.html)
+
 **İş planı:** [9. hafta](../is-planlari/Hafta_09.md)
