@@ -18,6 +18,7 @@
 - Gri tonlama filtresi geliştirmek.
 - Siyah-beyaz filtre eklemek.
 - Kontrast düzenleme özelliği hazırlamak.
+- Belge yüzeyindeki gölgeleri azaltmak için arka plan aydınlatma normalizasyonu geliştirmek.
 - Filtrelerin farklı ışık koşullarında çekilen belgelerdeki sonuçlarını test etmek.
 - Görüntü işleme modülündeki hataları gidermek.
 
@@ -34,6 +35,7 @@
 - Gri tonlama filtresi
 - Siyah-beyaz filtre
 - Kontrast düzenleme
+- Gölge azaltma ve farklı ışık koşullarında önizleme
 - Belgelere filigran (watermark) ekleme
 - Tek sayfalı PDF oluşturma
 - PDF'nin cihazda saklanması ve görüntülenmesi
