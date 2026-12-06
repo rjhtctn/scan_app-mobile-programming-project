@@ -23,14 +23,13 @@ class ScanPdfBuilder {
       pageFormat: PdfPageFormat.a4,
       margin: const pw.EdgeInsets.all(20),
       build: (_) => pw.Stack(children: [
-        pw.Positioned.fill(
-          child: pw.Center(
-            child: pw.Image(photo, fit: pw.BoxFit.contain),
-          ),
+        pw.Center(
+          child: pw.Image(photo, fit: pw.BoxFit.contain),
         ),
         if (addWatermark)
-          pw.Align(
-            alignment: pw.Alignment.bottomRight,
+          pw.Positioned(
+            right: 2,
+            bottom: 2,
             child: pw.Container(
               padding: const pw.EdgeInsets.all(8),
               color: PdfColors.white,
