@@ -280,7 +280,7 @@ Her haftanın detaylı görev dağılımına ve hedeflerine aşağıdaki bağlan
 | **6** | 9–15 Kasım 2026 | Kamera modülü | [6. Hafta İş Planı](is-planlari/Hafta_06.md) | [6. Hafta Raporu](ilerleme-raporlari/Hafta_06.md) |
 | **7** | 16–22 Kasım 2026 | Manuel belge kırpma | [7. Hafta İş Planı](is-planlari/Hafta_07.md) | [7. Hafta Raporu](ilerleme-raporlari/Hafta_07.md) |
 | **8** | 23–29 Kasım 2026 | Otomatik algılama ve perspektif | [8. Hafta İş Planı](is-planlari/Hafta_08.md) | [8. Hafta Raporu](ilerleme-raporlari/Hafta_08.md) |
-| **9** | 30 Kasım–6 Aralık 2026 | Filtreler ve ilk PDF | [9. Hafta İş Planı](is-planlari/Hafta_09.md) | - |
+| **9** | 30 Kasım–6 Aralık 2026 | Filtreler, gölge azaltma ve ilk PDF | [9. Hafta İş Planı](is-planlari/Hafta_09.md) | [9. Hafta Raporu](ilerleme-raporlari/Hafta_09.md) |
 | **10** | 7–13 Aralık 2026 | Çok sayfalı PDF ve SQLite | [10. Hafta İş Planı](is-planlari/Hafta_10.md) | - |
 | **11** | 14–20 Aralık 2026 | Belge yönetimi, test ve entegrasyon | [11. Hafta İş Planı](is-planlari/Hafta_11.md) | - |
 | **12** | 21 Aralık 2026 | Final kontrolü ve teslim | [12. Hafta İş Planı](is-planlari/Hafta_12.md) | - |

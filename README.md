@@ -38,7 +38,7 @@ Akilli-Belge-Tarayici/
 │   ├── is-planlari/
 │   │   └── Hafta_01.md ... Hafta_12.md
 │   └── ilerleme-raporlari/
-│       └── Hafta_01.md ... Hafta_08.md
+│       └── Hafta_01.md ... Hafta_09.md
 ├── tasarimlar/
 ├── ignore/
 └── src/
@@ -66,7 +66,7 @@ Akilli-Belge-Tarayici/
 | **6. Hafta** | 9–15 Kasım 2026 | Kamera Modülünün Geliştirilmesi | [Hafta_06.md](docs/is-planlari/Hafta_06.md) |
 | **7. Hafta** | 16–22 Kasım 2026 | Manuel Belge Kırpma | [Hafta_07.md](docs/is-planlari/Hafta_07.md) |
 | **8. Hafta** | 23–29 Kasım 2026 | Otomatik Belge Algılama ve Perspektif Düzeltme | [Hafta_08.md](docs/is-planlari/Hafta_08.md) |
-| **9. Hafta** | 30 Kasım–6 Aralık 2026 | Görüntü Filtreleri ve Tek Sayfalı PDF | [Hafta_09.md](docs/is-planlari/Hafta_09.md) |
+| **9. Hafta** | 30 Kasım–6 Aralık 2026 | Görüntü Filtreleri, Gölge Azaltma ve Tek Sayfalı PDF | [Hafta_09.md](docs/is-planlari/Hafta_09.md) |
 | **10. Hafta** | 7–13 Aralık 2026 | Çok Sayfalı PDF ve SQLite | [Hafta_10.md](docs/is-planlari/Hafta_10.md) |
 | **11. Hafta** | 14–20 Aralık 2026 | Belge Yönetimi, Entegrasyon ve Test | [Hafta_11.md](docs/is-planlari/Hafta_11.md) |
 | **12. Hafta** | 21 Aralık 2026 | Final Kontrolü, Sunum ve Teslim | [Hafta_12.md](docs/is-planlari/Hafta_12.md) |
@@ -82,6 +82,7 @@ Akilli-Belge-Tarayici/
 | **6. Hafta** | 9–15 Kasım 2026 | Kamera Modülü | [Hafta_06.md](docs/ilerleme-raporlari/Hafta_06.md) |
 | **7. Hafta** | 16–22 Kasım 2026 | Manuel Kırpma — Tamamlanma Raporu | [Hafta_07.md](docs/ilerleme-raporlari/Hafta_07.md) |
 | **8. Hafta** | 23–29 Kasım 2026 | Otomatik Belge Algılama ve Perspektif Düzeltme | [Hafta_08.md](docs/ilerleme-raporlari/Hafta_08.md) |
+| **9. Hafta** | 30 Kasım–6 Aralık 2026 | Görüntü filtreleri, gölge azaltma ve PDF | [Hafta_09.md](docs/ilerleme-raporlari/Hafta_09.md) |
 
 ---
 
@@ -98,12 +99,18 @@ Akilli-Belge-Tarayici/
 
 [Scan App — Geliştirme günlüğü](https://rjhtctn.github.io/scan_app-mobile-programming-project/) sayfasında ürün tasarımı, kamera, Flutter arayüzü ve görüntü işleme çalışmaları hakkında Bayram Külter tarafından hazırlanan yazılar bulunmaktadır.
 
-## Mevcut geliştirme kapsamı (29 Kasım 2026)
+## Mevcut geliştirme kapsamı (6 Aralık 2026)
 
-Kamera ve fotoğraf önizleme, OpenCV tabanlı otomatik belge köşesi arama, dört köşe ile manuel düzenleme, perspektif dönüşümü ve PNG taslaklarının cihazda saklanması kaynak kodda yer almaktadır. Otomatik algılama sonuç vermezse manuel seçim korunur. Farklı açılara ait test örnekleri ve kod düzeyinde test senaryoları eklenmiştir.
+Kamera ve fotoğraf önizleme, otomatik belge köşesi arama, elle köşe düzeltme,
+perspektif dönüşümü ve PNG taslak saklama işlemlerine **orijinal / gri tonlama /
+siyah-beyaz / kontrast filtreleri**, **gölge azaltma**, **tek sayfalı PDF üretimi**
+ve yerel PDF listesi eklendi. Kaynak PNG taslaklar korunuyor.
 
-9. haftanın hedefleri görüntü filtreleri ve ilk PDF çıktısıdır; SQLite ve çok sayfalı PDF sonraki haftalarda planlanmaktadır.
+PDF için isteğe bağlı filigran ve `printing` üzerinden önizleme/paylaşım akışı
+kaynak kodda bulunuyor. SQLite ve çok sayfalı PDF sonraki haftaların işidir.
+Flutter derleme ve Android cihaz üzerinde uçtan uca test ayrıca yapılmalıdır.
 
-- [8. hafta tamamlanma raporu](docs/ilerleme-raporlari/Hafta_08.md)
-- [8. hafta teknik blog yazısı](https://rjhtctn.github.io/scan_app-mobile-programming-project/blog/hafta-08.html)
+- [9. hafta tamamlanma raporu](docs/ilerleme-raporlari/Hafta_09.md)
+- [9. hafta teknik blog yazısı](https://rjhtctn.github.io/scan_app-mobile-programming-project/blog/hafta-09.html)
+- [Tek sayfalı PDF kullanımı](docs/pdf_kullanimi.md)
 - [Flutter uygulaması çalıştırma notları](src/README.md)
