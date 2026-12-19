@@ -1,4 +1,4 @@
-# Akıllı Belge Tarayıcı (Smart Document Scanner)
+# Paperless — Akıllı Belge Tarayıcı
 
 **Ders:** Mobile Programming (2026–2027 Güz)  
 **Ekip:** 3 Kişi  
@@ -38,9 +38,8 @@ Akilli-Belge-Tarayici/
 │   ├── is-planlari/
 │   │   └── Hafta_01.md ... Hafta_12.md
 │   └── ilerleme-raporlari/
-│       └── Hafta_01.md ... Hafta_09.md
+│       └── Hafta_01.md ... Hafta_12.md
 ├── tasarimlar/
-├── ignore/
 └── src/
     ├── pubspec.yaml
     ├── lib/
@@ -83,6 +82,9 @@ Akilli-Belge-Tarayici/
 | **7. Hafta** | 16–22 Kasım 2026 | Manuel Kırpma — Tamamlanma Raporu | [Hafta_07.md](docs/ilerleme-raporlari/Hafta_07.md) |
 | **8. Hafta** | 23–29 Kasım 2026 | Otomatik Belge Algılama ve Perspektif Düzeltme | [Hafta_08.md](docs/ilerleme-raporlari/Hafta_08.md) |
 | **9. Hafta** | 30 Kasım–6 Aralık 2026 | Görüntü filtreleri, gölge azaltma ve PDF | [Hafta_09.md](docs/ilerleme-raporlari/Hafta_09.md) |
+| **10. Hafta** | 7–13 Aralık 2026 | Çok sayfalı PDF ve SQLite | [Hafta_10.md](docs/ilerleme-raporlari/Hafta_10.md) |
+| **11. Hafta** | 14–20 Aralık 2026 | Belge yönetimi, entegrasyon ve test | [Hafta_11.md](docs/ilerleme-raporlari/Hafta_11.md) |
+| **12. Hafta** | 21 Aralık 2026 (teslim hedefi) | Final kontrolü ve teslim hazırlığı | [Hafta_12.md](docs/ilerleme-raporlari/Hafta_12.md) |
 
 ---
 
@@ -97,7 +99,7 @@ Akilli-Belge-Tarayici/
 
 ## Proje blogu
 
-[Scan App — Geliştirme günlüğü](https://rjhtctn.github.io/scan_app-mobile-programming-project/) sayfasında ürün tasarımı, kamera, Flutter arayüzü ve görüntü işleme çalışmaları hakkında Bayram Külter tarafından hazırlanan yazılar bulunmaktadır.
+[Scan App — Geliştirme günlüğü](https://rjhtctn.github.io/scan_app-mobile-programming-project/) sayfasında ürün tasarımı, kamera, Flutter arayüzü ve görüntü işleme çalışmaları hakkında proje tanıtımı kapsamında yayımlanan teknik yazılar bulunmaktadır.
 
 ## Mevcut geliştirme kapsamı (6 Aralık 2026)
 
@@ -114,3 +116,20 @@ Flutter derleme ve Android cihaz üzerinde uçtan uca test ayrıca yapılmalıd�
 - [9. hafta teknik blog yazısı](https://rjhtctn.github.io/scan_app-mobile-programming-project/blog/hafta-09.html)
 - [Tek sayfalı PDF kullanımı](docs/pdf_kullanimi.md)
 - [Flutter uygulaması çalıştırma notları](src/README.md)
+
+
+## Final kaynak sürümü
+
+Ekip tarafından sağlanan Paperless v1.1.2 kaynak tasarımı ile Scan App'in önceki belge algılama çalışması birleştirildi. Mevcut Android uygulama kimliği `com.paperless.paperless` korunmuştur.
+
+- Kamera / galeri, otomatik ve manuel çekim, flaş, köşe seçimi ve perspektif düzeltme.
+- Filtreler, kontrast, gölge azaltma, çizim, filigran, OCR ve imza.
+- Çoklu sayfa, PDF/JPG, SQLite tabanlı arşiv, klasör, arama, paylaşım, yeniden adlandırma, silme.
+- Kimlik kartı modu, tanıtım ve ayarlar.
+
+Kurulum ve derleme: [src/README.md](src/README.md).
+Final raporu: [Final_Proje_Raporu.md](docs/Final_Proje_Raporu.md).
+Kabul kontrolleri: [Hafta_12.md](docs/test-senaryolari/Hafta_12.md).
+Tanıtım senaryosu: [Final_Demo_Akisi.md](docs/Final_Demo_Akisi.md).
+
+Kaynak entegrasyonu hazırdır. Android cihaz testleri ve APK derlemesi kabul listesiyle doğrulanmalıdır.

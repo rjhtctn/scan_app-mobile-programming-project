@@ -1,49 +1,37 @@
-# Scan App — Flutter mobil uygulaması
+# Paperless — Flutter uygulaması
 
-Akıllı Belge Tarayıcı'nın 9. hafta sürümü. Kamera ve perspektif düzeltme akışına görüntü filtreleri, gölge azaltma, tek sayfalı PDF oluşturma ve cihazdaki PDF belgelerini listeleme adımları eklendi.
+Final kaynak sürümü, ekip tarafından sağlanan Paperless v1.1.2 tasarımı ve mevcut Scan App kaynakları üzerine kuruludur. Android uygulama kimliği `com.paperless.paperless` korunmuştur. Uygulama sürümü 1.1.2+12.
 
 ## Kurulum
 
-Flutter SDK'nın Dart 3.14 uyumlu bir sürümü gerekir. OpenCV görüntü işleme modülü `opencv_dart` üzerinden bağlanır ve yerel derleme sırasında Native Assets gerektirir.
+Flutter 3.50 (Dart 3.14), Android SDK/JDK 17 ve Android 7.0+ cihaz gerekli. İlk çözümleme ve OpenCV derlemesi internet bağlantısı gerektirir.
 
 ```powershell
 cd src
+flutter doctor -v
 flutter pub get
 flutter analyze
 flutter test
+flutter devices
 flutter run
 ```
 
-Android hedefinde minimum SDK düzeyi 24 olarak ayarlanmıştır. OpenCV paketinin ilk native derlemesi diğer Flutter bağımlılıklarından daha uzun sürebilir.
+APK (arm64 cihazlar):
 
-## Fotoğraf düzenleme akışı
+```powershell
+flutter build apk --release --target-platform android-arm64
+```
 
-1. Ana ekrandaki **Yeni tarama** ile kamera açılır.
-2. Fotoğraf çekildikten sonra **Fotoğrafı kullan** seçilir.
-3. Açılan düzenleme ekranında OpenCV sınırları otomatik arar.
-4. Belge bulunduysa dört köşe gösterilir. Köşeleri sürüklemek manuel düzenleme moduna geçirir.
-5. Otomatik algılama başarısızsa manuel dörtgen seçimi kullanılabilir.
-6. **Uygula** seçilen dörtgenin perspektifini düzeltir ve PNG çıktısını cihazda saklar.
-7. Sonuç ekranında **Filtrele ve PDF oluştur** seçilir.
-8. Filtre ve isteğe bağlı **Gölge azaltma** seçilir; önizleme güncellenir.
-9. Filigran seçeneği etkinleştirilip **PDF oluştur ve görüntüle** ile tek sayfalı PDF kaydedilir.
-10. Ana ekrandaki taslak ve PDF listeleri yeni belgeleri gösterir.
+APK yolu: `build/app/outputs/flutter-apk/app-release.apk`. Release imzası için yerel `android/key.properties` kullanılabilir; aksi halde derleme debug anahtarına döner. Özel anahtar veya parola depoya eklenmemelidir. Paketin sürüm ve bağımlılıkları yerel çözümleme ile doğrulanmalıdır.
 
-## Kaynak kod haritası
+## Mimari
 
-- `lib/scan/document_detector.dart`: gri tonlama, Gaussian blur, Canny, kontur analizi ve dörtgen seçimi.
-- `lib/scan/document_geometry.dart`: köşe sıralama, dörtgen doğrulama ve çıktı boyutları.
-- `lib/scan/perspective_rectifier.dart`: perspektif dönüşümü ve PNG çıktı.
-- `lib/scan/manual_crop.dart`: önceki sürümün dörtgen maskesi ve geometri kontrolü.
-- `lib/ui/crop_screen.dart`: otomatik/manüel mod, köşe tutamaçları ve işlem eylemleri.
-- `lib/data/draft_store.dart`: PNG taslakları; eski `crop_` kayıtlarıyla uyumluluk.
-- `lib/scan/document_filters.dart`: gri tonlama, adaptif eşikleme, kontrast ve gölge azaltma.
-- `lib/pdf/pdf_builder.dart`: tek sayfalı A4 PDF ve isteğe bağlı filigran.
-- `lib/data/pdf_store.dart`: PDF kaydetme ve yerel PDF listesi.
-- `lib/ui/filter_editor_screen.dart`: filtre seçimi, gölge azaltma ve PDF oluşturma.
-- `lib/ui/pdf_preview_screen.dart`: kayıtlı PDF önizleme / paylaşım / yazdırma.
-- `test/`: geometri, görüntü işleme ve depolama doğrulama senaryoları.
+- `lib/ui/`: Paperless arayüzü, kamera, kırpma, önizleme, sayfa yönetimi, arşiv, ayarlar.
+- `lib/scan/`: canlı algılama, çekim sonrası belge algılama, perspektif, filtreler, çizim ve imza, oturum.
+- `lib/data/`: SQLite, modeller, dosya nesilleri, PDF üretimi ve kayıt tutarlılığı.
+- `lib/ocr/`: Latin yazı tanıma ve metin blokları.
+- Önceki görüntü işleme modülleri ve regresyon testleri korunmuştur.
 
-## Geliştirme sırası
+Önceki sürümde kaydedilen PNG/PDF dosyaları yeni SQLite arşivine otomatik yazılmaz. Aynı uygulama kurulumunda **Ayarlar → Eski kayıtları aktar** ile yerel dosyalar kopyalanabilir; kaynaklar silinmez. İmza anahtarı farklıysa Android güncellemeye izin vermeyebilir: mevcut kayıtları korumak için uygulamayı kaldırmadan önce dosyaların yedeklenmesi gerekir.
 
-9. hafta görüntü filtreleri, aydınlatma normalizasyonu ve tek sayfalı PDF oluşturma akışına odaklanır. Çok sayfalı PDF ve SQLite sonraki haftaların kapsamındadır.
+Uçak modu, kamera, OCR ve PDF için [final kontrol listesi](../docs/test-senaryolari/Hafta_12.md) izlenmelidir. Flutter SDK bu kaynak paketinin hazırlandığı ortamda bulunmadığından analiz, Dart testleri ve APK derlemesi henüz doğrulanmamıştır.
