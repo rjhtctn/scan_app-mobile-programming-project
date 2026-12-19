@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+
+<html lang="tr">
+<head>
+<meta charset="utf-8"/><meta content="width=device-width,initial-scale=1" name="viewport"/>
+<meta content="Tek bir fotoğraftan çok sayfalı, sıralanabilir ve cihazda saklanabilir bir belgeye geçiş." name="description"/>
+<meta content="article" property="og:type"/><meta content="Bir belgenin sayfalarını tek bir bütün olarak yönetmek" property="og:title"/><meta content="Tek bir fotoğraftan çok sayfalı, sıralanabilir ve cihazda saklanabilir bir belgeye geçiş." property="og:description"/>
+<meta content="Scan App" property="og:site_name"/><meta content="tr_TR" property="og:locale"/>
+<link href="https://rjhtctn.github.io/scan_app-mobile-programming-project/blog/hafta-10.html" rel="canonical"/><link href="assets/site.css" rel="stylesheet"/><link href="../logo/logo.png" rel="icon" type="image/png"/>
+<title>Bir belgenin sayfalarını tek bir bütün olarak yönetmek | Scan App</title>
+</head>
+<body>
+<a class="skip" href="#icerik">İçeriğe geç</a>
+<header><nav aria-label="Ana menü" class="nav wrap"><a class="brand" href="../index.html"><img alt="" height="42" src="../logo/logo.png" width="42"/> Scan App<span class="brand-dot">.</span></a><div class="navlinks"><a href="../index.html#yazilar">Yazılar</a><a href="../index.html#proje">Proje</a><a href="https://github.com/rjhtctn/scan_app-mobile-programming-project" rel="noopener" target="_blank">GitHub ↗</a></div></nav></header>
+<section class="article-head"><div class="article-intro wrap"><a class="back" href="../index.html#yazilar">← Geliştirme günlüğü</a><div class="eyebrow">Çok sayfalı PDF ve SQLite <span class="sep">/</span> 10. YAZI</div><h1>Bir belgenin sayfalarını tek bir bütün olarak yönetmek</h1><p class="dek">Tek bir fotoğraftan çok sayfalı, sıralanabilir ve cihazda saklanabilir bir belgeye geçiş.</p><div class="byline"><img alt="" height="42" src="../logo/logo.png" width="42"/><div><strong>Paperless proje ekibi</strong><span>Teknik yazı · 19 Aralık 2026</span></div><div class="period">Çalışma dönemi: 7–13 Aralık 2026</div></div></div></section>
+<main id="icerik"><article class="prose wrap"><p>Tek bir fotoğraftan çok sayfalı, sıralanabilir ve cihazda saklanabilir bir belgeye geçiş.</p><h2>Sayfa ile belge aynı şey değil</h2>
+<p>Bir tarama oturumundaki her görüntü bağımsız bir sayfadır. PageDraft nesnesi kaynak görüntüyü, kırpılan dosyayı, seçilen filtre ve kontrastı, çizimleri ve filigranı birbirinden ayırır. Bir sayfada yapılan değişikliğin diğer sayfaları etkilememesi bu ayrım sayesinde mümkün olur.</p>
+<h2>Kullanıcının sırası PDF’nin sırasıdır</h2>
+<p>Sayfalar ekranı küçük önizlemeler ve sayfa sayacı sunar. Yeni fotoğraf veya galeri görüntüsü eklenebilir; mevcut sayfalar kaldırılabilir ya da komşularıyla yer değiştirebilir. PdfExporter, görüntüleri oturumdaki sırayla PDF sayfalarına dönüştürür. Her görüntü kendi oranını korur; kimlik kartı bir A4 uyumlu sayfada birleştirilir.</p>
+<h2>Dosya ile kayıt neden ayrı?</h2>
+<p>Yüksek çözünürlüklü görselleri veritabanına gömmek yerine uygulamanın özel depolama alanında dosya olarak tutuyoruz. SQLite tablolarında belge kimliği, başlık, tarih, biçim, klasör, sayfa sayısı ve dosya yolları saklanıyor. Sayfaların pageIndex alanı PDF’deki sırayı koruyor. Bu yapı uygulamanın tekrar açılmasında arşivi yeniden oluşturmayı kolaylaştırıyor.</p>
+<h2>Bir kayıt işlemi yarıda kalırsa</h2>
+<p>Kaydetme ve düzenleme işlemlerinde yeni bir dosya nesli hazırlanıyor; PDF ve sayfa dosyaları tamamlandıktan sonra SQLite işlemi yürütülüyor. Başarısız bir düzenlemede önceki belge dosyaları silinmiyor. Başarılı güncellemeden sonra artık kullanılmayan eski dosyalar temizleniyor.</p>
+<h2>Kullanıcının denetimi</h2>
+<p>Kaydetme ekranı belge adı, PDF/JPG seçimi, klasör ve isteğe bağlı OCR sunuyor. Görüntü işleme ve bu arşiv işlemleri cihazda yürütülmek üzere tasarlandı. Fiziksel cihazda sıralama, kayıt, yeniden açma ve hata durumlarının doğrulanması final kontrol listesinde yer alıyor.</p>
+</article><section class="article-foot wrap"><div class="foot-meta"><span>SCAN APP / GELİŞTİRME GÜNLÜĞÜ</span><p>Belge tarama deneyimini tasarımdan uygulamaya taşıyan haftalık yazılar.</p></div><div class="prevnext"><a href="hafta-09.html">← Önceki yazı</a><a href="../index.html#yazilar">Tüm yazılar</a><a href="hafta-11.html">Sonraki yazı →</a></div></section></main>
+<footer><div class="wrap footer-in"><span>© Scan App · Mobile Programming, 2026–2027 Güz</span><a href="https://github.com/rjhtctn/scan_app-mobile-programming-project">GitHub repository ↗</a></div></footer>
+</body></html>
