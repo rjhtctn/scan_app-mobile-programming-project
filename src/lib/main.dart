@@ -1,7 +1,9 @@
-import 'package:flutter/material.dart';
-import 'app.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:paperless/app.dart';
+import 'package:paperless/services.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await Services.init();
   runApp(const PaperlessApp());
 }
