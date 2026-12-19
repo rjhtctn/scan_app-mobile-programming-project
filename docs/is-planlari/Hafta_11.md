@@ -29,7 +29,7 @@
 - PDF paylaşma özelliğini eklemek.
 - SQLite kayıtlarıyla dosya sisteminin tutarlılığını kontrol etmek.
 - Belgelerin kaydedilmesi ve yeniden açılması işlemlerini test etmek.
-- Medium blog yazılarını ve final videosu için içerikleri hazırlamak.
+- GitHub Pages blog yazılarını ve final videosu için içerikleri hazırlamak.
 
 #### Ortak Çalışmalar
 

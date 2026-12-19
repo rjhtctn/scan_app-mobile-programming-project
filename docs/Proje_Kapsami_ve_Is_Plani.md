@@ -148,7 +148,7 @@ Görüntü işleme ve PDF işlemleri için kullanılacak Flutter paketleri, geli
 - SQLite (`sqflite`) veritabanı tasarımı ve entegrasyonu
 - Tek ve çok sayfalı PDF oluşturma ile filigran (watermark) ekleme işlemleri
 - Belge kaydetme, listeleme, yeniden adlandırma, silme ve paylaşma
-- Projenin halkla ilişkiler (PR) ve tanıtım faaliyetlerinin (**Medium** üzerinden blog yazıları ve süreç paylaşımları) yürütülmesi ve haftalık raporlara işlenmesi
+- Projenin halkla ilişkiler (PR) ve tanıtım faaliyetlerinin (**GitHub Pages** üzerinden blog yazıları ve süreç paylaşımları) yürütülmesi ve haftalık raporlara işlenmesi
 
 Her ekip üyesi uygulamanın kod geliştirme sürecine doğrudan katılacaktır. GitHub üzerindeki kodlama katkılarının her üye için en az %5 olması sağlanacaktır.
 
@@ -253,13 +253,13 @@ Finale kadar:
 
 ## 9. Halkla İlişkiler ve Tanıtım Faaliyetleri
 
-Projenin halkla ilişkiler ve tanıtım faaliyetleri **Medium** platformu üzerinden blog yazıları paylaşılarak yürütülecektir.
+Projenin halkla ilişkiler ve tanıtım faaliyetleri **GitHub Pages** platformu üzerinden blog yazıları paylaşılarak yürütülecektir.
 
 Bu kapsamda:
-- Projenin amacı ve çözdüğü problemler Medium yazılarıyla tanıtılacak,
+- Projenin amacı ve çözdüğü problemler blog yazılarıyla tanıtılacak,
 - Uygulamanın ekran görüntüleri ve geliştirme aşamaları paylaşılacak,
 - Geliştirme sürecinden düzenli blog içerikleri ve teknik güncellemeler yayınlanacak,
-- Yapılan Medium paylaşımları haftalık ilerleme raporlarına işlenecek,
+- Yapılan blog paylaşımları haftalık ilerleme raporlarına işlenecek,
 - Finalde uygulamanın tüm işlevlerini anlatan video hazırlanacaktır.
 
 Tanıtım faaliyetlerinin koordinasyonu **Bayram Külter** sorumluluğunda olacaktır.
@@ -281,11 +281,15 @@ Her haftanın detaylı görev dağılımına ve hedeflerine aşağıdaki bağlan
 | **7** | 16–22 Kasım 2026 | Manuel belge kırpma | [7. Hafta İş Planı](is-planlari/Hafta_07.md) | [7. Hafta Raporu](ilerleme-raporlari/Hafta_07.md) |
 | **8** | 23–29 Kasım 2026 | Otomatik algılama ve perspektif | [8. Hafta İş Planı](is-planlari/Hafta_08.md) | [8. Hafta Raporu](ilerleme-raporlari/Hafta_08.md) |
 | **9** | 30 Kasım–6 Aralık 2026 | Filtreler, gölge azaltma ve ilk PDF | [9. Hafta İş Planı](is-planlari/Hafta_09.md) | [9. Hafta Raporu](ilerleme-raporlari/Hafta_09.md) |
-| **10** | 7–13 Aralık 2026 | Çok sayfalı PDF ve SQLite | [10. Hafta İş Planı](is-planlari/Hafta_10.md) | - |
-| **11** | 14–20 Aralık 2026 | Belge yönetimi, test ve entegrasyon | [11. Hafta İş Planı](is-planlari/Hafta_11.md) | - |
-| **12** | 21 Aralık 2026 | Final kontrolü ve teslim | [12. Hafta İş Planı](is-planlari/Hafta_12.md) | - |
+| **10** | 7–13 Aralık 2026 | Çok sayfalı PDF ve SQLite | [10. Hafta İş Planı](is-planlari/Hafta_10.md) | [10. Hafta Raporu](ilerleme-raporlari/Hafta_10.md) |
+| **11** | 14–20 Aralık 2026 | Belge yönetimi, test ve entegrasyon | [11. Hafta İş Planı](is-planlari/Hafta_11.md) | [11. Hafta Raporu](ilerleme-raporlari/Hafta_11.md) |
+| **12** | 21 Aralık 2026 | Final kontrolü ve teslim | [12. Hafta İş Planı](is-planlari/Hafta_12.md) | [12. Hafta Raporu](ilerleme-raporlari/Hafta_12.md) |
 
 
 ## Proje tanıtımı
 
 Projenin herkese açık geliştirme günlüğü [Scan App Blog](https://rjhtctn.github.io/scan_app-mobile-programming-project/) üzerinden yayımlanacaktır. Tanıtım içeriklerinin hazırlanması ve koordinasyonu Bayram Külter'in sorumluluğundadır. Haftalık içerik bağlantıları ilerleme raporlarında yer alır.
+
+## Final sürümü
+
+Uygulamanın ürün adı Paperless. Final kaynak paketi ekip tarafından sağlanan Paperless v1.1.2 tasarım ve işlevleri ile mevcut Scan App kaynaklarının entegrasyonudur. Final kabul koşulları ve test durumu için [final proje raporuna](Final_Proje_Raporu.md) bakınız.
