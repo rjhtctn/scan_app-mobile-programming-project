@@ -2,10 +2,6 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
-import 'package:uuid/uuid.dart';
-
-import '../scan/cv_service.dart';
-import '../scan/session.dart';
 
 class FileStore {
   /// Tarama oturumunun geçici dosyaları (ham/kırpılmış/düzenlenmiş görüntüler).
@@ -39,30 +35,50 @@ class FileStore {
     return dir;
   }
 
-  /// Her kayıt/düzenleme için benzersiz bir nesil: eski dosyalar yeni
-  /// SQLite işlemi başarıyla tamamlanana kadar yerinde kalır.
-  Future<Directory> newGeneration(String scanId) async {
-    final root = await scanDir(scanId);
-    final dir = Directory(p.join(root.path, const Uuid().v4()));
-    await dir.create();
-    return dir;
+  /// Kaynak dosyaları `scans/{scanId}/page_{i}.jpg` olarak kopyalar,
+  /// yeni yolları döner.
+  Future<List<String>> savePages(
+    String scanId,
+    List<String> sourcePaths,
+  ) async {
+    final dir = await scanDir(scanId);
+    final result = <String>[];
+    for (var i = 0; i < sourcePaths.length; i++) {
+      final dest = p.join(dir.path, 'page_$i.jpg');
+      await File(sourcePaths[i]).copy(dest);
+      result.add(dest);
+    }
+    return result;
   }
 
-  Future<List<String>> copyPages(Directory dir, List<String> sources) async {
-    if (sources.isEmpty) throw ArgumentError('Sayfa listesi boş.');
-    final result = <String>[];
-    for (var i = 0; i < sources.length; i++) {
-      final dest = p.join(dir.path, 'page_${i + 1}.jpg');
-      final source = File(sources[i]);
-      final input = await source.open();
-      final header = await input.read(2);
-      await input.close();
-      if (header.length == 2 && header[0] == 255 && header[1] == 216) {
-        await source.copy(dest);
-      } else {
-        final bytes = await CvService.applyFilter(source.path, EditFilter.original, 1.0);
-        await File(dest).writeAsBytes(bytes, flush: true);
+  /// Sayfaları verilen sırayla `page_{i}.jpg` olarak yeniden adlandırır.
+  /// Listede olmayan `page_*.jpg` dosyaları silinir. Yeni yolları döner.
+  Future<List<String>> reindexPages(
+    String scanId,
+    List<String> orderedPaths,
+  ) async {
+    final dir = await scanDir(scanId);
+    final keep = orderedPaths.map(p.normalize).toSet();
+    await for (final e in dir.list()) {
+      if (e is! File) continue;
+      final name = p.basename(e.path);
+      if (name.startsWith('page_') &&
+          name.endsWith('.jpg') &&
+          !keep.contains(p.normalize(e.path))) {
+        await e.delete();
       }
+    }
+    // Önce geçici ada taşı (çakışmayı önler), sonra son adlara.
+    final temps = <String>[];
+    for (var i = 0; i < orderedPaths.length; i++) {
+      final tmp = p.join(dir.path, 'tmp_$i.jpg');
+      await File(orderedPaths[i]).rename(tmp);
+      temps.add(tmp);
+    }
+    final result = <String>[];
+    for (var i = 0; i < temps.length; i++) {
+      final dest = p.join(dir.path, 'page_$i.jpg');
+      await File(temps[i]).rename(dest);
       result.add(dest);
     }
     return result;
