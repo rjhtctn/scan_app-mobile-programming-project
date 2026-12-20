@@ -19,7 +19,7 @@ void main() {
     expect(latin1.decode(bytes.take(5).toList()), '%PDF-');
     final contents = latin1.decode(bytes);
     expect(RegExp(r'/Type\s*/Page\b').allMatches(contents).length, 2);
-    expect(await File('${out.path}.writing').exists(), isFalse);
+    expect(await File('${out.path}.tmp').exists(), isFalse);
     await expectLater(PdfExporter.create([], out), throwsArgumentError);
     expect(await out.exists(), isTrue);
   });

@@ -24,17 +24,15 @@ void main() {
     expect(session.pages.last.id, first.id);
   });
 
-  test('SQLite scan row round-trips mode, count and generation PDF path', () {
+  test('SQLite scan row round-trips mode and page count', () {
     const record = ScanRec(id: 'a', title: 'Ders notu', format: 'PDF',
         mode: ScanMode.receipt, folderId: 'f', pageCount: 2,
-        coverPath: '/local/1.jpg', exportPath: '/local/document.pdf',
+        coverPath: '/local/1.jpg',
         createdAt: 100, updatedAt: 101);
     final restored = ScanRec.fromMap(record.toMap());
     expect(restored.id, record.id);
     expect(restored.mode, ScanMode.receipt);
     expect(restored.pageCount, 2);
-    expect(restored.exportPath, record.exportPath);
-    final oldMap = record.toMap()..remove('exportPath');
-    expect(ScanRec.fromMap(oldMap).exportPath, isNull);
+    expect(restored.coverPath, record.coverPath);
   });
 }
