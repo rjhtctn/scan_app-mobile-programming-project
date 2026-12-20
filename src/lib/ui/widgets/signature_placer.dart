@@ -77,8 +77,8 @@ class _SignaturePlacerState extends State<SignaturePlacer> {
         it.cx * widget.pageSize.width,
         it.cy * widget.pageSize.height,
       ),
-      width: w,
-      height: h,
+      width: it.turns.isOdd ? h : w,
+      height: it.turns.isOdd ? w : h,
     );
   }
 
@@ -109,11 +109,11 @@ class _SignaturePlacerState extends State<SignaturePlacer> {
     final it = widget.items[sel];
     setState(() {
       it.cx = (it.cx + d.focalPointDelta.dx / widget.pageSize.width)
-          .clamp(0.0, 1.0).toDouble();
+          .clamp(0.0, 1.0);
       it.cy = (it.cy + d.focalPointDelta.dy / widget.pageSize.height)
-          .clamp(0.0, 1.0).toDouble();
+          .clamp(0.0, 1.0);
       if (d.pointerCount >= 2) {
-        it.width = (_startWidth * d.scale).clamp(0.05, 1.0).toDouble();
+        it.width = (_startWidth * d.scale).clamp(0.05, 1.0);
       }
     });
     widget.onChanged();
@@ -145,10 +145,13 @@ class _SignaturePlacerState extends State<SignaturePlacer> {
                       border: Border.all(color: cs.primary, width: 1.5),
                     )
                   : null,
-              child: Image.file(
-                File(it.imagePath),
-                fit: BoxFit.fill,
-                gaplessPlayback: true,
+              child: RotatedBox(
+                quarterTurns: it.turns,
+                child: Image.file(
+                  File(it.imagePath),
+                  fit: BoxFit.fill,
+                  gaplessPlayback: true,
+                ),
               ),
             ),
           ),

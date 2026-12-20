@@ -101,7 +101,7 @@ Akilli-Belge-Tarayici/
 
 [Scan App — Geliştirme günlüğü](https://rjhtctn.github.io/scan_app-mobile-programming-project/) sayfasında ürün tasarımı, kamera, Flutter arayüzü ve görüntü işleme çalışmaları hakkında proje tanıtımı kapsamında yayımlanan teknik yazılar bulunmaktadır.
 
-## Mevcut geliştirme kapsamı (6 Aralık 2026)
+## 9. hafta geliştirme kapsamı (6 Aralık 2026)
 
 Kamera ve fotoğraf önizleme, otomatik belge köşesi arama, elle köşe düzeltme,
 perspektif dönüşümü ve PNG taslak saklama işlemlerine **orijinal / gri tonlama /
@@ -118,7 +118,7 @@ Flutter derleme ve Android cihaz üzerinde uçtan uca test ayrıca yapılmalıd�
 - [Flutter uygulaması çalıştırma notları](src/README.md)
 
 
-## Final kaynak sürümü
+## Final kaynak sürümü (19 Aralık 2026)
 
 Ekip tarafından sağlanan Paperless v1.1.2 kaynak tasarımı ile Scan App'in önceki belge algılama çalışması birleştirildi. Mevcut Android uygulama kimliği `com.paperless.paperless` korunmuştur.
 
@@ -133,3 +133,11 @@ Kabul kontrolleri: [Hafta_12.md](docs/test-senaryolari/Hafta_12.md).
 Tanıtım senaryosu: [Final_Demo_Akisi.md](docs/Final_Demo_Akisi.md).
 
 Kaynak entegrasyonu hazırdır. Android cihaz testleri ve APK derlemesi kabul listesiyle doğrulanmalıdır.
+
+## Final güncellemesi — Paperless 1.4.14 (20 Aralık 2026)
+
+- Bayram: sürekli kitap tarama, iki sayfayı ayırma, tekrarlı ve bulanık çekimleri önleme, toplu galeri aktarımı ve kamera kontrolleri.
+- Yusuf: sayfa bazlı OCR önbelleği, aranabilir PDF, içerik arama ve eşleşme vurgusu, klasör yönetimi, silmeyi geri alma.
+- Rojhat: uygulama entegrasyonu, sürüm yapılandırması ve önceki arşivle uyumluluk.
+
+[Güncelleme ve kurulum notları](src/README.md). Önceki haftaların raporları ve planları kendi dönemlerindeki kapsamı belgelemek üzere korunmuştur.

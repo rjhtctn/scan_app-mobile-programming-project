@@ -20,6 +20,7 @@ class PdfExporter {
     File out, {
     List<OcrPageText>? text,
   }) async {
+    if (pagePaths.isEmpty) throw ArgumentError.value(pagePaths, 'pagePaths');
     final doc = pw.Document();
     final font = text != null && text.any((t) => t.lines.isNotEmpty)
         ? pw.Font.ttf(await rootBundle.load(_fontAsset))

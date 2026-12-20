@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:paperless/data/apk_service.dart';
-import 'package:paperless/data/legacy_import.dart';
 import 'package:paperless/scan/session.dart';
 import 'package:paperless/services.dart';
 import 'package:paperless/ui/onboarding/onboarding_screen.dart';
@@ -18,12 +17,11 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  bool _autoDetect = true;
   String _format = 'PDF';
   bool _loaded = false;
   bool _clearing = false;
   bool _sharing = false;
-  bool _importing = false;
+  String? _version;
 
   @override
   void initState() {
@@ -33,19 +31,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Future<void> _load() async {
     final s = Services.settings;
-    final detect = await s.get('auto_detect', 'true');
     final format = await s.get('default_format', 'PDF');
+    String? version;
+    try {
+      version = await ApkService.getVersionName();
+    } catch (_) {}
     if (!mounted) return;
     setState(() {
-      _autoDetect = detect != 'false';
       _format = format == 'JPG' ? 'JPG' : 'PDF';
+      _version = version;
       _loaded = true;
     });
-  }
-
-  Future<void> _setBool(String key, bool value, VoidCallback apply) async {
-    setState(apply);
-    await Services.settings.set(key, value ? 'true' : 'false');
   }
 
   Future<void> _setFormat(String value) async {
@@ -76,20 +72,52 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _snack(ok ? 'Önbellek temizlendi' : 'Önbellek temizlenemedi');
   }
 
-  Future<void> _importLegacy() async {
-    if (_importing || _clearing) return;
-    setState(() => _importing = true);
-    try {
-      final (count, failed) = await LegacyImport.run();
-      if (mounted) _snack('$count kayıt aktarıldı; $failed kayıt aktarılamadı.');
-    } catch (_) {
-      if (mounted) _snack('Eski kayıtlar aktarılamadı; kaynaklar korunuyor.');
-    } finally {
-      if (mounted) setState(() => _importing = false);
-    }
-  }
+  static const _releasesUrl =
+      'https://github.com/Bayraminadresi/paperless/releases/latest';
 
+  /// İki yol: indirme bağlantısı (metin) ya da kurulum dosyasının kendisi
+  /// (internetsiz: Quick Share, Bluetooth). Quiet Keys'teki pencerenin aynısı.
   Future<void> _shareApp() async {
+    final choice = await showModalBottomSheet<int>(
+      context: context,
+      showDragHandle: true,
+      builder: (c) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.link),
+              title: const Text('İndirme bağlantısını paylaş'),
+              subtitle: const Text("GitHub'daki son sürüm"),
+              onTap: () => Navigator.pop(c, 0),
+            ),
+            ListTile(
+              leading: const Icon(Icons.android),
+              title: const Text('Uygulama dosyasını (APK) gönder'),
+              subtitle: const Text(
+                'İnternetsiz çalışır: Quick Share, Bluetooth',
+              ),
+              onTap: () => Navigator.pop(c, 1),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (choice == null || !mounted) return;
+    if (choice == 0) {
+      try {
+        await SharePlus.instance.share(
+          ShareParams(
+            text:
+                'Paperless: belgeleri telefonla tara, düzenle, PDF yap. '
+                'İnternet istemez, her şey telefonda kalır. $_releasesUrl',
+          ),
+        );
+      } catch (_) {
+        if (mounted) _snack('Paylaşılamadı');
+      }
+      return;
+    }
     setState(() => _sharing = true);
     try {
       final path = await ApkService.copyToCache();
@@ -151,19 +179,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   title: 'Tarama',
                   children: [
                     _SettingTile(
-                      icon: Icons.document_scanner_outlined,
-                      title: 'Otomatik kenar algılama',
-                      subtitle: 'Belge kenarını senin için bulur',
-                      trailing: _PillSwitch(
-                        value: _autoDetect,
-                        onChanged: (v) => _setBool(
-                          'auto_detect',
-                          v,
-                          () => _autoDetect = v,
-                        ),
-                      ),
-                    ),
-                    _SettingTile(
                       icon: Icons.description_outlined,
                       title: 'Varsayılan format',
                       subtitle: 'Kaydederken ilk seçilen format',
@@ -208,7 +223,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     _SettingTile(
                       icon: Icons.share_outlined,
                       title: 'Uygulamayı paylaş',
-                      subtitle: 'Kurulum dosyasını (APK) arkadaşına gönder',
+                      subtitle: 'Bağlantı ya da kurulum dosyası (APK)',
                       trailing: _sharing
                           ? const SizedBox(
                               width: 20,
@@ -222,13 +237,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       onTap: _sharing ? null : _shareApp,
                     ),
                     _SettingTile(
-                      icon: Icons.restore,
-                      title: 'Eski kayıtları aktar',
-                      subtitle: 'Önceki sürümdeki PDF ve PNG dosyalarını arşive kopyala',
-                      trailing: _importing ? const CircularProgressIndicator(strokeWidth: 2) : null,
-                      onTap: _importing || _clearing ? null : _importLegacy,
-                    ),
-                    _SettingTile(
                       icon: Icons.cleaning_services_outlined,
                       title: 'Önbelleği temizle',
                       subtitle: 'Oturum ve geçici dosyalar silinir',
@@ -239,7 +247,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
                           : null,
-                      onTap: _clearing || _importing ? null : _clearCache,
+                      onTap: _clearing ? null : _clearCache,
                     ),
                   ],
                 ),
@@ -261,6 +269,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                   ],
                 ),
+                if (_version != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 32),
+                    child: Text(
+                      'Paperless $_version',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 12,
+                        height: 16 / 12,
+                        color: cs.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
               ],
             ),
     );
@@ -380,48 +401,8 @@ class _SettingTile extends StatelessWidget {
                   ],
                 ),
               ),
-              if (trailing != null) ...[
-                const SizedBox(width: 16),
-                trailing!,
-              ],
+              if (trailing != null) ...[const SizedBox(width: 16), trailing!],
             ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Tasarımdaki 52x30 hap biçimli anahtar. [onChanged] null ise devre dışı
-/// (yarı saydam) görünür.
-class _PillSwitch extends StatelessWidget {
-  const _PillSwitch({required this.value, required this.onChanged});
-
-  final bool value;
-  final ValueChanged<bool>? onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final enabled = onChanged != null;
-
-    return Opacity(
-      opacity: enabled ? 1 : 0.5,
-      child: SizedBox(
-        width: 52,
-        height: 30,
-        child: FittedBox(
-          child: Switch(
-            value: value,
-            onChanged: onChanged,
-            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            thumbColor: const WidgetStatePropertyAll(Colors.white),
-            trackColor: WidgetStateProperty.resolveWith(
-              (states) => states.contains(WidgetState.selected)
-                  ? cs.primaryContainer
-                  : const Color(0xFFE2E4E8),
-            ),
-            trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
           ),
         ),
       ),
