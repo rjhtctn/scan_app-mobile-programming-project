@@ -58,7 +58,6 @@ class ScanRec {
   final String? folderId;
   final int pageCount;
   final String? coverPath;
-  final String? exportPath;
   final String? ocrText;
   final int createdAt;
   final int updatedAt;
@@ -72,7 +71,6 @@ class ScanRec {
     this.folderId,
     required this.pageCount,
     this.coverPath,
-    this.exportPath,
     this.ocrText,
     required this.createdAt,
     required this.updatedAt,
@@ -87,7 +85,6 @@ class ScanRec {
         'folderId': folderId,
         'pageCount': pageCount,
         'coverPath': coverPath,
-        'exportPath': exportPath,
         'ocrText': ocrText,
         'createdAt': createdAt,
         'updatedAt': updatedAt,
@@ -102,7 +99,6 @@ class ScanRec {
         folderId: m['folderId'] as String?,
         pageCount: (m['pageCount'] as int?) ?? 0,
         coverPath: m['coverPath'] as String?,
-        exportPath: m['exportPath'] as String?,
         ocrText: m['ocrText'] as String?,
         createdAt: (m['createdAt'] as int?) ?? 0,
         updatedAt: (m['updatedAt'] as int?) ?? 0,

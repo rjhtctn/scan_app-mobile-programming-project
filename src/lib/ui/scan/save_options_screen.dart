@@ -1,6 +1,9 @@
+import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
+import 'package:paperless/data/document_files.dart';
 import 'package:paperless/data/models.dart';
-import 'package:paperless/data/document_store.dart';
 import 'package:paperless/scan/session.dart';
 import 'package:paperless/services.dart';
 import 'package:paperless/ui/widgets/new_folder_dialog.dart';
@@ -20,7 +23,7 @@ class _SaveOptionsScreenState extends State<SaveOptionsScreen> {
   final _nameController = TextEditingController();
   String _format = 'PDF';
   bool _saving = false;
-  bool _runOcr = false;
+  String _progress = '';
   String? _error;
   List<FolderRec> _folders = [];
   String? _folderId;
@@ -58,6 +61,10 @@ class _SaveOptionsScreenState extends State<SaveOptionsScreen> {
     super.dispose();
   }
 
+  void _showProgress(int page, int total) {
+    if (mounted) setState(() => _progress = 'Metin tanınıyor ($page/$total)');
+  }
+
   String _two(int n) => n.toString().padLeft(2, '0');
 
   String _defaultName() {
@@ -70,11 +77,15 @@ class _SaveOptionsScreenState extends State<SaveOptionsScreen> {
   Future<void> _loadDefaultFormat() async {
     final value = await Services.settings.get('default_format', 'PDF');
     if (!mounted) return;
-    setState(() => _format = value == 'JPG' ? 'JPG' : 'PDF');
+    setState(() {
+      // Birden çok sayfa (sürekli tarama, kitap) hep PDF ile açılır; JPG
+      // yine seçilebilir. Tek sayfada Ayarlar'daki varsayılan geçerli.
+      final many = ScanSession.instance.pages.length > 1;
+      _format = !many && value == 'JPG' ? 'JPG' : 'PDF';
+    });
   }
 
   Future<void> _save() async {
-    if (_saving) return;
     final title = _nameController.text.trim();
     if (title.isEmpty) {
       setState(() => _error = 'Ad boş olamaz');
@@ -87,16 +98,23 @@ class _SaveOptionsScreenState extends State<SaveOptionsScreen> {
     final session = ScanSession.instance;
     final scanId = const Uuid().v4();
     try {
-      var ocrFailed = false;
-      await DocumentStore.create(
+      final sources = session.pages.map((e) => e.finalPath).toList();
+      final paths = await Services.files.savePages(scanId, sources);
+      final ocr = await DocumentFiles.write(
+        scanId: scanId,
+        format: _format,
+        pagePaths: paths,
+        recognize: true, // her belgede metin tanınır: aramada bulunsun
+        onPage: (n) => _showProgress(n, paths.length),
+      );
+      await Services.repo.createScan(
         id: scanId,
         title: title,
         format: _format,
         mode: session.mode,
         folderId: _folderId,
-        sources: session.pages.map((e) => e.finalPath).toList(),
-        runOcr: _runOcr,
-        onOcrFailed: () => ocrFailed = true,
+        pagePaths: paths,
+        ocrText: ocr.text,
       );
       final mode = session.mode;
       await session.clear();
@@ -106,13 +124,14 @@ class _SaveOptionsScreenState extends State<SaveOptionsScreen> {
       messenger.showSnackBar(
         SnackBar(
           content: Text(
-            ocrFailed
+            ocr.failed
                 ? 'Kaydedildi, metin tanıma başarısız'
                 : 'Kaydedildi (${mode.label})',
           ),
         ),
       );
     } catch (e) {
+      await Services.files.deleteScanDir(scanId);
       if (!mounted) return;
       setState(() {
         _saving = false;
@@ -122,20 +141,38 @@ class _SaveOptionsScreenState extends State<SaveOptionsScreen> {
   }
 
   Future<void> _append(String scanId) async {
-    if (_saving || ScanSession.instance.pages.isEmpty) return;
     setState(() {
       _error = null;
       _saving = true;
     });
     final session = ScanSession.instance;
+    final newPaths = <String>[];
     try {
       final scan = await Services.repo.getScan(scanId);
-      if (scan == null) throw StateError('Belge bulunamadı');
+      if (scan == null) throw 'Belge bulunamadı';
       final existing = await Services.repo.getPages(scanId);
-      await DocumentStore.replace(scan, [
-        ...existing.map((e) => e.imagePath),
-        ...session.pages.map((e) => e.finalPath),
-      ]);
+      final dir = await Services.files.scanDir(scanId);
+      var n = existing.length;
+      for (final page in session.pages) {
+        var dest = p.join(dir.path, 'page_$n.jpg');
+        while (await File(dest).exists()) {
+          n++;
+          dest = p.join(dir.path, 'page_$n.jpg');
+        }
+        await File(page.finalPath).copy(dest);
+        newPaths.add(dest);
+        n++;
+      }
+      final all = [...existing.map((e) => e.imagePath), ...newPaths];
+      // Belgenin metni tanınmışsa yeni sayfalarla birlikte yeniden tanınır.
+      final ocr = await DocumentFiles.write(
+        scanId: scanId,
+        format: scan.format,
+        pagePaths: all,
+        recognize: true,
+        onPage: (n) => _showProgress(n, all.length),
+      );
+      await Services.repo.replacePages(scanId, all, ocrText: ocr.text);
       await session.clear();
       if (!mounted) return;
       final messenger = ScaffoldMessenger.of(context);
@@ -146,6 +183,10 @@ class _SaveOptionsScreenState extends State<SaveOptionsScreen> {
         const SnackBar(content: Text('Sayfalar belgeye eklendi')),
       );
     } catch (e) {
+      for (final path in newPaths) {
+        final f = File(path);
+        if (await f.exists()) await f.delete();
+      }
       if (!mounted) return;
       setState(() {
         _saving = false;
@@ -161,92 +202,93 @@ class _SaveOptionsScreenState extends State<SaveOptionsScreen> {
     return PopScope(
       canPop: !_saving,
       child: Scaffold(
-      appBar: AppBar(title: const Text('Kaydetme Seçenekleri')),
-      body: Padding(
-        padding: const EdgeInsets.all(16),
-        child: ListView(
-          children: [
-            if (append)
-              Text(
-                '${ScanSession.instance.pages.length} sayfa belgenin sonuna eklenecek.',
-              )
-            else ...[
-            TextField(
-              controller: _nameController,
-              enabled: !_saving,
-              decoration: InputDecoration(
-                labelText: 'Ad',
-                errorText: _error,
-                border: const OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 24),
-            const Text('Format'),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              children: [
-                for (final f in const ['PDF', 'JPG'])
-                  ChoiceChip(
-                    label: Text(f),
-                    selected: _format == f,
-                    onSelected: _saving ? null : (_) => setState(() => _format = f),
+        appBar: AppBar(title: const Text('Kaydetme Seçenekleri')),
+        body: Padding(
+          padding: const EdgeInsets.all(16),
+          child: ListView(
+            children: [
+              if (append)
+                Text(
+                  '${ScanSession.instance.pages.length} sayfa belgenin sonuna eklenecek.',
+                )
+              else ...[
+                TextField(
+                  controller: _nameController,
+                  enabled: !_saving,
+                  decoration: InputDecoration(
+                    labelText: 'Ad',
+                    errorText: _error,
+                    border: const OutlineInputBorder(),
                   ),
-              ],
-            ),
-            const SizedBox(height: 24),
-            InputDecorator(
-              decoration: const InputDecoration(
-                labelText: 'Klasör',
-                border: OutlineInputBorder(),
-              ),
-              child: DropdownButtonHideUnderline(
-                child: DropdownButton<String>(
-                  isExpanded: true,
-                  isDense: true,
-                  value: _folderId ?? _noFolder,
-                  items: [
-                    const DropdownMenuItem(
-                      value: _noFolder,
-                      child: Text('Klasörsüz'),
-                    ),
-                    for (final f in _folders)
-                      DropdownMenuItem(value: f.id, child: Text(f.name)),
-                    const DropdownMenuItem(
-                      value: _newFolder,
-                      child: Text('Yeni klasör…'),
-                    ),
-                  ],
-                  onChanged: _saving ? null : _onFolderChanged,
                 ),
-              ),
-            ),
-            const SizedBox(height: 8),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('OCR çalıştır'),
-              subtitle: const Text('Metni tanır, aramada kullanılır'),
-              value: _runOcr,
-              onChanged: _saving ? null : (v) => setState(() => _runOcr = v),
-            ),
+                const SizedBox(height: 24),
+                const Text('Format'),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    for (final f in const ['PDF', 'JPG'])
+                      ChoiceChip(
+                        label: Text(f),
+                        selected: _format == f,
+                        onSelected: _saving
+                            ? null
+                            : (_) => setState(() => _format = f),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 24),
+                InputDecorator(
+                  decoration: const InputDecoration(
+                    labelText: 'Klasör',
+                    border: OutlineInputBorder(),
+                  ),
+                  child: DropdownButtonHideUnderline(
+                    child: DropdownButton<String>(
+                      isExpanded: true,
+                      isDense: true,
+                      value: _folderId ?? _noFolder,
+                      items: [
+                        const DropdownMenuItem(
+                          value: _noFolder,
+                          child: Text('Klasörsüz'),
+                        ),
+                        for (final f in _folders)
+                          DropdownMenuItem(value: f.id, child: Text(f.name)),
+                        const DropdownMenuItem(
+                          value: _newFolder,
+                          child: Text('Yeni klasör…'),
+                        ),
+                      ],
+                      onChanged: _saving ? null : _onFolderChanged,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+              ],
+              if (append && _error != null) ...[
+                const SizedBox(height: 16),
+                Text(_error!, style: const TextStyle(color: Colors.red)),
+              ],
+              const SizedBox(height: 32),
+              if (_saving)
+                Column(
+                  children: [
+                    const CircularProgressIndicator(),
+                    const SizedBox(height: 12),
+                    Text(_progress.isEmpty ? 'Kaydediliyor…' : _progress),
+                  ],
+                )
+              else
+                FilledButton.icon(
+                  onPressed: appendId != null ? () => _append(appendId) : _save,
+                  icon: Icon(append ? Icons.playlist_add : Icons.save),
+                  label: Text(append ? 'Belgeye ekle' : 'Kaydet'),
+                ),
             ],
-            if (append && _error != null) ...[
-              const SizedBox(height: 16),
-              Text(_error!, style: const TextStyle(color: Colors.red)),
-            ],
-            const SizedBox(height: 32),
-            if (_saving)
-              const Center(child: CircularProgressIndicator())
-            else
-              FilledButton.icon(
-                onPressed: appendId != null ? () => _append(appendId) : _save,
-                icon: Icon(append ? Icons.playlist_add : Icons.save),
-                label: Text(append ? 'Belgeye ekle' : 'Kaydet'),
-              ),
-          ],
+          ),
         ),
       ),
-    ),
     );
   }
 }

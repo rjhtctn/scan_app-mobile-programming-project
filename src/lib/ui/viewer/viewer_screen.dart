@@ -1,20 +1,34 @@
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:paperless/data/document_files.dart';
 import 'package:paperless/data/models.dart';
-import 'package:paperless/data/document_store.dart';
-import 'package:printing/printing.dart';
+import 'package:paperless/data/search_hits.dart';
+import 'package:paperless/scan/cv_service.dart';
 import 'package:paperless/scan/session.dart';
 import 'package:paperless/services.dart';
 import 'package:paperless/ui/scan/scan_screen.dart';
+import 'package:paperless/ui/viewer/highlighted_page.dart';
 import 'package:paperless/ui/viewer/sign_page_screen.dart';
+import 'package:paperless/ui/widgets/delete_undo.dart';
 import 'package:paperless/ui/widgets/quick_logo.dart';
 import 'package:share_plus/share_plus.dart';
 
 class ViewerScreen extends StatefulWidget {
   final String scanId;
 
-  const ViewerScreen({super.key, required this.scanId});
+  /// Açılınca gösterilecek sayfa (0'dan).
+  final int initialPage;
+
+  /// Ana ekranda aranan kelime: sayfalarda sarıyla işaretlenir.
+  final String? highlight;
+
+  const ViewerScreen({
+    super.key,
+    required this.scanId,
+    this.initialPage = 0,
+    this.highlight,
+  });
 
   @override
   State<ViewerScreen> createState() => _ViewerScreenState();
@@ -25,12 +39,22 @@ class _ViewerScreenState extends State<ViewerScreen> {
   List<PageRec> _pages = [];
   bool _loading = true;
   int _index = 0;
-  int _bytes = 0;
-  PageController _pageCtl = PageController();
+  bool _rotating = false;
+  late PageController _pageCtl = PageController(
+    initialPage: widget.initialPage,
+  );
+
+  /// Aranan kelimenin belgedeki yerleri; doluysa arama görünümü açıktır:
+  /// bütün sayfalar alt alta, altta ‹ 2 / 8 › çubuğu.
+  List<SearchHit> _hits = const [];
+  int _hit = 0;
+  bool _searchView = false;
+  final _pageKeys = <int, GlobalKey>{};
 
   @override
   void initState() {
     super.initState();
+    _index = widget.initialPage;
     _load();
   }
 
@@ -43,42 +67,209 @@ class _ViewerScreenState extends State<ViewerScreen> {
   Future<void> _load() async {
     final scan = await Services.repo.getScan(widget.scanId);
     final pages = await Services.repo.getPages(widget.scanId);
-    final bytes = await _computeBytes(scan, pages);
     if (!mounted) return;
+    final first = _scan == null;
     setState(() {
       _scan = scan;
       _pages = pages;
-      _bytes = bytes;
       _loading = false;
+      final q = widget.highlight;
+      if (first && q != null) {
+        _hits = findHits(scan?.ocrText ?? '', q, max: 999);
+        _searchView = _hits.isNotEmpty;
+        final at = _hits.indexWhere((h) => h.page - 1 >= widget.initialPage);
+        _hit = at < 0 ? 0 : at;
+      }
+    });
+    if (first && _searchView) _goToHit(_hit);
+  }
+
+  /// [k]. eşleşmenin sayfasına kaydırır; sayfa içinde kelimenin yerine
+  /// [HighlightedPage] kendisi kaydırır.
+  void _goToHit(int k) {
+    if (_hits.isEmpty) return;
+    setState(() {
+      _hit = k % _hits.length;
+      _index = _hits[_hit].page - 1;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final ctx = _pageKeys[_index]?.currentContext;
+      if (ctx == null || !mounted) return;
+      Scrollable.ensureVisible(
+        ctx,
+        alignment: 0.05,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOutCubic,
+      );
     });
   }
 
-  /// PDF ise document.pdf, değilse sayfa görsellerinin toplam boyutu.
-  Future<int> _computeBytes(ScanRec? scan, List<PageRec> pages) async {
-    try {
-      if (scan != null && scan.format == 'PDF') {
-        final f = File(await DocumentStore.pdfPath(scan));
-        if (await f.exists()) return await f.length();
-      }
-      var total = 0;
-      for (final pg in pages) {
-        final f = File(pg.imagePath);
-        if (await f.exists()) total += await f.length();
-      }
-      return total;
-    } catch (_) {
-      return 0;
+  /// Arama görünümünden normal görünüme, seçili eşleşmenin sayfasında.
+  void _closeSearch() {
+    final old = _pageCtl;
+    setState(() {
+      _searchView = false;
+      _pageCtl = PageController(initialPage: _index);
+    });
+    old.dispose();
+  }
+
+  /// Seçili eşleşme bu sayfada kaçıncı (0'dan); başka sayfadaysa null.
+  int? _focusOn(int page) {
+    if (!_searchView || _hits.isEmpty) return null;
+    final h = _hits[_hit];
+    if (h.page - 1 != page) return null;
+    var n = 0;
+    for (var i = 0; i < _hit; i++) {
+      if (_hits[i].page == h.page) n++;
     }
+    return n;
   }
 
-  static String _formatBytes(int bytes) {
-    if (bytes < 1024) return '$bytes B';
-    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
-    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+  Widget _searchList(ColorScheme cs) {
+    final counts = <int, int>{};
+    for (final h in _hits) {
+      counts[h.page - 1] = (counts[h.page - 1] ?? 0) + 1;
+    }
+    // Bütün sayfalar kurulu kalsın (kaydırma hedefleri): tembel liste değil.
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+      child: Column(
+        children: [
+          for (var i = 0; i < _pages.length; i++)
+            Padding(
+              key: _pageKeys.putIfAbsent(i, GlobalKey.new),
+              padding: const EdgeInsets.only(bottom: 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(left: 4, bottom: 6),
+                    child: Row(
+                      children: [
+                        Text(
+                          'Sayfa ${i + 1}',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: cs.onSurfaceVariant,
+                          ),
+                        ),
+                        if (counts[i] != null) ...[
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 1,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFFE082),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Text(
+                              '${counts[i]} kez',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFF5D4037),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: i == _index ? cs.primary : cs.outlineVariant,
+                        width: i == _index ? 2 : 1,
+                      ),
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(7),
+                      child: HighlightedPage(
+                        path: _pages[i].imagePath,
+                        query: counts[i] == null ? null : widget.highlight,
+                        focus: _focusOn(i),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
   }
 
+  Widget _searchBar(ColorScheme cs) {
+    final q = widget.highlight ?? '';
+    return Container(
+      color: cs.surfaceContainer,
+      padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+      child: SafeArea(
+        top: false,
+        minimum: const EdgeInsets.only(bottom: 8),
+        child: Row(
+          children: [
+            IconButton(
+              tooltip: 'Aramayı kapat',
+              onPressed: _closeSearch,
+              icon: const Icon(Icons.close),
+            ),
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '"$q"',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  Text(
+                    'Sayfa ${_index + 1} / ${_pages.length}',
+                    style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+                  ),
+                ],
+              ),
+            ),
+            IconButton.filledTonal(
+              tooltip: 'Önceki',
+              onPressed: _hits.length > 1 ? () => _goToHit(_hit - 1) : null,
+              icon: const Icon(Icons.keyboard_arrow_up),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Text(
+                '${_hit + 1} / ${_hits.length}',
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                  fontFeatures: [FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
+            IconButton.filledTonal(
+              tooltip: 'Sonraki',
+              onPressed: _hits.length > 1 ? () => _goToHit(_hit + 1) : null,
+              icon: const Icon(Icons.keyboard_arrow_down),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// PDF ise document.pdf, değilse sayfa görsellerinin toplam boyutu.
   Future<void> _editPages() async {
-    if (_loading) return;
     final scan = _scan;
     if (scan == null || _pages.isEmpty) return;
     final original = _pages.map((pg) => pg.imagePath).toList();
@@ -93,7 +284,6 @@ class _ViewerScreenState extends State<ViewerScreen> {
 
   /// Mevcut sayfaya imza ekler; imza sayfaya kalıcı işlenir.
   Future<void> _signPage() async {
-    if (_loading) return;
     final scan = _scan;
     if (scan == null || _pages.isEmpty) return;
     final index = _index;
@@ -106,11 +296,44 @@ class _ViewerScreenState extends State<ViewerScreen> {
     final ordered = _pages.map((pg) => pg.imagePath).toList();
     ordered[index] = signed;
     await _savePages(scan, ordered, keepIndex: index);
-    // İmzalı geçici kopyayı artık sil.
+    // reindexPages dosyayı taşır; yine de kalan geçici dosyayı sil.
     try {
       final f = File(signed);
       if (await f.exists()) await f.delete();
     } catch (_) {}
+  }
+
+  /// Görüntülenen sayfayı saat yönünde 90° döndürüp kaydeder.
+  Future<void> _rotatePage() async {
+    final scan = _scan;
+    if (scan == null || _pages.isEmpty || _rotating || _loading) return;
+    _rotating = true;
+    final index = _index;
+    try {
+      final dir = await Services.files.sessionDir();
+      final out =
+          '${dir.path}${Platform.pathSeparator}'
+          'rotated_${DateTime.now().microsecondsSinceEpoch}.jpg';
+      await CvService.warp(
+        _pages[index].imagePath,
+        CvService.fullPage,
+        out,
+        turns: 1,
+      );
+      if (!mounted) return;
+      final ordered = _pages.map((pg) => pg.imagePath).toList();
+      ordered[index] = out;
+      await _savePages(scan, ordered, keepIndex: index);
+    } catch (e) {
+      _snack('Döndürülemedi: $e');
+    } finally {
+      _rotating = false;
+    }
+  }
+
+  void _snack(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
 
   Future<void> _savePages(
@@ -120,14 +343,20 @@ class _ViewerScreenState extends State<ViewerScreen> {
   }) async {
     setState(() => _loading = true);
     try {
-      await DocumentStore.replace(scan, ordered);
+      final paths = await Services.files.reindexPages(scan.id, ordered);
+      final ocr = await DocumentFiles.write(
+        scanId: scan.id,
+        format: scan.format,
+        pagePaths: paths,
+        recognize: true,
+      );
+      await Services.repo.replacePages(scan.id, paths, ocrText: ocr.text);
       PaintingBinding.instance.imageCache.clear();
       PaintingBinding.instance.imageCache.clearLiveImages();
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Kaydedilemedi: $e')),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Kaydedilemedi: $e')));
       }
     } finally {
       _index = keepIndex;
@@ -139,12 +368,9 @@ class _ViewerScreenState extends State<ViewerScreen> {
   }
 
   Future<void> _addPages() async {
-    if (_loading) return;
     final scan = _scan;
     if (scan == null) return;
     final session = ScanSession.instance;
-    await session.clear();
-    session.mode = scan.mode == ScanMode.idCard ? ScanMode.document : scan.mode;
     session.appendToScanId = scan.id;
     await Navigator.of(context).push(
       MaterialPageRoute(
@@ -152,7 +378,7 @@ class _ViewerScreenState extends State<ViewerScreen> {
         builder: (_) => const ScanScreen(),
       ),
     );
-    await session.clear();
+    session.appendToScanId = null;
     if (!mounted) return;
     PaintingBinding.instance.imageCache.clear();
     PaintingBinding.instance.imageCache.clearLiveImages();
@@ -171,6 +397,7 @@ class _ViewerScreenState extends State<ViewerScreen> {
       isScrollControlled: true,
       builder: (_) => _OcrSheet(
         scanId: scan.id,
+        format: scan.format,
         initialText: scan.ocrText,
         paths: _pages.map((p) => p.imagePath).toList(),
       ),
@@ -180,48 +407,41 @@ class _ViewerScreenState extends State<ViewerScreen> {
   }
 
   Future<void> _share() async {
-    if (_loading) return;
     final scan = _scan;
     if (scan == null || _pages.isEmpty) return;
-    final List<XFile> files;
     if (scan.format == 'PDF') {
-      files = [XFile(await DocumentStore.pdfPath(scan))];
-    } else {
-      files = _pages.map((p) => XFile(p.imagePath)).toList();
+      // Eski sürümde kaydedilmiş PDF'lere metin katmanını ilk paylaşımda ekle.
+      try {
+        if (await DocumentFiles.needsTextLayer(scan)) {
+          _snack('PDF aranabilir hale getiriliyor…');
+          await DocumentFiles.addTextLayer(
+            scan.id,
+            _pages.map((p) => p.imagePath).toList(),
+          );
+        }
+      } catch (_) {
+        // Metin katmanı eklenemezse mevcut PDF paylaşılır.
+      }
     }
     try {
-      await SharePlus.instance.share(ShareParams(
-        files: files,
-        fileNameOverrides: scan.format == 'PDF' ? ['${scan.title}.pdf'] : null,
-      ));
+      // Alıcıda "document.pdf" / "page_0.jpg" değil belgenin adı görünsün.
+      final sources = scan.format == 'PDF'
+          ? [(await DocumentFiles.pdfOf(scan.id)).path]
+          : _pages.map((p) => p.imagePath).toList();
+      final files = [
+        for (final path in await DocumentFiles.namedCopies(scan.title, sources))
+          XFile(path),
+      ];
+      await SharePlus.instance.share(ShareParams(files: files));
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Paylaşılamadı: $e')),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Paylaşılamadı: $e')));
       }
     }
   }
 
-  Future<void> _openPdf() async {
-    final scan = _scan;
-    if (scan == null || scan.format != 'PDF') return;
-    try {
-      final bytes = await File(await DocumentStore.pdfPath(scan)).readAsBytes();
-      if (!mounted) return;
-      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => Scaffold(
-        appBar: AppBar(title: Text(scan.title)),
-        body: PdfPreview(build: (_) => bytes, canChangeOrientation: false,
-          canChangePageFormat: false, allowSharing: false, allowPrinting: false),
-      )));
-    } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('PDF açılamadı: $e')));
-    }
-  }
-
   Future<void> _rename() async {
-    if (_loading) return;
     final scan = _scan;
     if (scan == null) return;
     final title = await showModalBottomSheet<String>(
@@ -237,7 +457,6 @@ class _ViewerScreenState extends State<ViewerScreen> {
   }
 
   Future<void> _delete() async {
-    if (_loading) return;
     final scan = _scan;
     if (scan == null) return;
     final ok = await showModalBottomSheet<bool>(
@@ -246,11 +465,11 @@ class _ViewerScreenState extends State<ViewerScreen> {
       shape: _sheetShape,
       builder: (_) => _DeleteSheet(isPdf: scan.format == 'PDF'),
     );
-    if (ok != true) return;
-    await Services.repo.softDeleteScan(scan.id);
-    await Services.repo.purgeScan(scan.id);
-    if (!mounted) return;
+    if (ok != true || !mounted) return;
+    // Bildirim ana ekranda görünür; "Geri al" belgeyi geri getirir.
+    final messenger = ScaffoldMessenger.of(context);
     Navigator.of(context).pop();
+    deleteWithUndo(messenger, [scan]);
   }
 
   @override
@@ -264,11 +483,15 @@ class _ViewerScreenState extends State<ViewerScreen> {
       body: Column(
         children: [
           _header(cs),
-          Expanded(child: _body(cs)),
+          Expanded(
+            child: _searchView && hasPages ? _searchList(cs) : _body(cs),
+          ),
         ],
       ),
       bottomNavigationBar: _scan == null
           ? null
+          : _searchView
+          ? _searchBar(cs)
           : _bottomBar(cs, enabled: hasPages, isPdf: isPdf),
     );
   }
@@ -332,6 +555,8 @@ class _ViewerScreenState extends State<ViewerScreen> {
                       switch (v) {
                         case 'edit':
                           _editPages();
+                        case 'rotate':
+                          _rotatePage();
                         case 'add':
                           _addPages();
                         case 'text':
@@ -346,8 +571,18 @@ class _ViewerScreenState extends State<ViewerScreen> {
                         child: _MenuRow(Icons.reorder, 'Sayfaları düzenle'),
                       ),
                       PopupMenuItem(
+                        value: 'rotate',
+                        child: _MenuRow(
+                          Icons.rotate_90_degrees_cw_outlined,
+                          'Sayfayı döndür',
+                        ),
+                      ),
+                      PopupMenuItem(
                         value: 'add',
-                        child: _MenuRow(Icons.add_a_photo_outlined, 'Sayfa ekle'),
+                        child: _MenuRow(
+                          Icons.add_a_photo_outlined,
+                          'Sayfa ekle',
+                        ),
                       ),
                       PopupMenuItem(
                         value: 'text',
@@ -368,75 +603,71 @@ class _ViewerScreenState extends State<ViewerScreen> {
     );
   }
 
+  /// Tek sıra: yeniden adlandır ve sil yuvarlak düğmeler, yanında geniş
+  /// paylaş düğmesi. Sayfaya daha çok yer kalsın diye iki sıradan indirildi.
   Widget _bottomBar(
     ColorScheme cs, {
     required bool enabled,
     required bool isPdf,
   }) {
+    Widget round(IconData icon, String tip, VoidCallback onTap) => Tooltip(
+      message: tip,
+      child: Material(
+        color: cs.surfaceContainerHigh,
+        shape: const CircleBorder(),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: SizedBox(
+            width: 52,
+            height: 52,
+            child: Icon(icon, size: 22, color: cs.onSurface),
+          ),
+        ),
+      ),
+    );
     return Container(
       color: cs.surface.withValues(alpha: 0.9),
-      padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
       child: SafeArea(
         top: false,
         minimum: const EdgeInsets.only(bottom: 8),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+        child: Row(
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: _PillButton(
-                    icon: Icons.edit_outlined,
-                    label: 'Yeniden adlandır',
-                    onTap: _rename,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _PillButton(
-                    icon: Icons.delete_outline,
-                    label: 'Sil',
-                    onTap: _delete,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Opacity(
-              opacity: enabled ? 1 : 0.5,
-              child: Container(
-                height: 56,
-                decoration: ShapeDecoration(
+            round(Icons.edit_outlined, 'Yeniden adlandır', _rename),
+            const SizedBox(width: 10),
+            round(Icons.delete_outline, 'Sil', _delete),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Opacity(
+                opacity: enabled ? 1 : 0.5,
+                child: Material(
                   color: cs.primaryContainer,
                   shape: const StadiumBorder(),
-                  shadows: [
-                    BoxShadow(
-                      color: cs.primaryContainer.withValues(alpha: 0.38),
-                      blurRadius: 28,
-                      spreadRadius: -6,
-                      offset: const Offset(0, 12),
-                    ),
-                  ],
-                ),
-                child: Material(
-                  type: MaterialType.transparency,
                   child: InkWell(
                     customBorder: const StadiumBorder(),
                     onTap: enabled ? _share : null,
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(Icons.share, size: 22, color: cs.onPrimary),
-                        const SizedBox(width: 8),
-                        Text(
-                          isPdf ? "PDF'i paylaş" : 'Görselleri paylaş',
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                            color: cs.onPrimary,
+                    child: SizedBox(
+                      height: 52,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.share,
+                            size: 22,
+                            color: cs.onPrimaryContainer,
                           ),
-                        ),
-                      ],
+                          const SizedBox(width: 8),
+                          Text(
+                            isPdf ? "PDF'i paylaş" : 'Görselleri paylaş',
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                              color: cs.onPrimaryContainer,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -455,44 +686,46 @@ class _ViewerScreenState extends State<ViewerScreen> {
     if (_pages.isEmpty) {
       return const Center(child: Text('Sayfa bulunamadı'));
     }
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
-      children: [
-        AspectRatio(
-          aspectRatio: 3 / 4,
-          child: Container(
-            decoration: BoxDecoration(
-              color: cs.surfaceContainerLowest,
-              borderRadius: BorderRadius.circular(16),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x0F1A1C1E),
-                  blurRadius: 24,
-                  spreadRadius: -4,
-                  offset: Offset(0, 8),
-                ),
-                BoxShadow(
-                  color: Color(0x051A1C1E),
-                  blurRadius: 6,
-                  offset: Offset(0, 2),
-                ),
-              ],
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(16),
-              child: PageView.builder(
-                controller: _pageCtl,
-                itemCount: _pages.length,
-                onPageChanged: (i) => setState(() => _index = i),
-                itemBuilder: (context, i) => InteractiveViewer(
-                  minScale: 1,
-                  maxScale: 5,
-                  child: Padding(
-                    padding: const EdgeInsets.all(8),
-                    child: Center(
-                      child: Image.file(
-                        File(_pages[i].imagePath),
-                        fit: BoxFit.contain,
+    // Sayfa ekranda kalan bütün yeri kaplar; altında yalnız sayfa sayısı.
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+      child: Column(
+        children: [
+          Expanded(
+            child: Container(
+              decoration: BoxDecoration(
+                color: cs.surfaceContainerLowest,
+                borderRadius: BorderRadius.circular(16),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x0F1A1C1E),
+                    blurRadius: 24,
+                    spreadRadius: -4,
+                    offset: Offset(0, 8),
+                  ),
+                  BoxShadow(
+                    color: Color(0x051A1C1E),
+                    blurRadius: 6,
+                    offset: Offset(0, 2),
+                  ),
+                ],
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: PageView.builder(
+                  controller: _pageCtl,
+                  itemCount: _pages.length,
+                  onPageChanged: (i) => setState(() => _index = i),
+                  itemBuilder: (context, i) => InteractiveViewer(
+                    minScale: 1,
+                    maxScale: 5,
+                    child: Padding(
+                      padding: const EdgeInsets.all(2),
+                      child: Center(
+                        child: HighlightedPage(
+                          path: _pages[i].imagePath,
+                          query: widget.highlight,
+                        ),
                       ),
                     ),
                   ),
@@ -500,20 +733,24 @@ class _ViewerScreenState extends State<ViewerScreen> {
               ),
             ),
           ),
-        ),
-        const SizedBox(height: 16),
-        if (_scan?.format == 'PDF')
-          TextButton.icon(onPressed: _openPdf, icon: const Icon(Icons.picture_as_pdf), label: const Text('PDF önizlemesi')),
-        Text(
-          'Sayfa ${_index + 1} / ${_pages.length} • ${_formatBytes(_bytes)} • Bu cihazda',
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 12,
-            height: 16 / 12,
-            color: cs.onSurfaceVariant,
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+            decoration: BoxDecoration(
+              color: cs.surfaceContainerHigh,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Text(
+              'Sayfa ${_index + 1} / ${_pages.length}',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: cs.onSurface,
+              ),
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -531,59 +768,7 @@ class _MenuRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Row(
-      children: [
-        Icon(icon, size: 20),
-        const SizedBox(width: 12),
-        Text(label),
-      ],
-    );
-  }
-}
-
-/// Alt çubuktaki önemsiz işlem düğmesi (Yeniden adlandır / Sil).
-class _PillButton extends StatelessWidget {
-  const _PillButton({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return Material(
-      color: cs.surfaceContainerHigh,
-      shape: const StadiumBorder(),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: SizedBox(
-          height: 48,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, size: 20, color: cs.onSurface),
-              const SizedBox(width: 8),
-              Flexible(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: cs.onSurface,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+      children: [Icon(icon, size: 20), const SizedBox(width: 12), Text(label)],
     );
   }
 }
@@ -610,7 +795,9 @@ class _SheetFrame extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
       child: SafeArea(
         minimum: const EdgeInsets.only(bottom: 8),
         child: Padding(
@@ -712,8 +899,9 @@ class _RenameSheet extends StatefulWidget {
 }
 
 class _RenameSheetState extends State<_RenameSheet> {
-  late final TextEditingController _controller =
-      TextEditingController(text: widget.current);
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.current,
+  );
 
   @override
   void dispose() {
@@ -734,7 +922,7 @@ class _RenameSheetState extends State<_RenameSheet> {
       title: 'Belgeyi yeniden adlandır',
       confirmLabel: 'Kaydet',
       confirmColor: cs.primaryContainer,
-      confirmTextColor: cs.onPrimary,
+      confirmTextColor: cs.onPrimaryContainer,
       onConfirm: _controller.text.trim().isEmpty ? null : _submit,
       body: TextField(
         controller: _controller,
@@ -745,8 +933,10 @@ class _RenameSheetState extends State<_RenameSheet> {
         decoration: InputDecoration(
           filled: true,
           fillColor: cs.surfaceContainerLow,
-          contentPadding:
-              const EdgeInsets.symmetric(horizontal: 24, vertical: 18),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 24,
+            vertical: 18,
+          ),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(999),
             borderSide: BorderSide.none,
@@ -781,22 +971,28 @@ class _DeleteSheet extends StatelessWidget {
       onConfirm: () => Navigator.of(context).pop(true),
       body: Text(
         isPdf
-            ? "PDF cihazından kaldırılır. Bu işlem geri alınamaz."
-            : 'Görseller cihazından kaldırılır. Bu işlem geri alınamaz.',
-        style: TextStyle(fontSize: 14, height: 20 / 14, color: cs.onSurfaceVariant),
+            ? 'PDF cihazından kaldırılır. Birkaç saniye içinde geri alabilirsin.'
+            : 'Görseller cihazından kaldırılır. Birkaç saniye içinde geri '
+                  'alabilirsin.',
+        style: TextStyle(
+          fontSize: 14,
+          height: 20 / 14,
+          color: cs.onSurfaceVariant,
+        ),
       ),
     );
   }
 }
 
-
 class _OcrSheet extends StatefulWidget {
   final String scanId;
+  final String format;
   final String? initialText;
   final List<String> paths;
 
   const _OcrSheet({
     required this.scanId,
+    required this.format,
     required this.initialText,
     required this.paths,
   });
@@ -820,7 +1016,14 @@ class _OcrSheetState extends State<_OcrSheet> {
       _error = null;
     });
     try {
-      final text = (await Services.ocr.recognize(widget.paths)).trim();
+      final ocr = await DocumentFiles.write(
+        scanId: widget.scanId,
+        format: widget.format,
+        pagePaths: widget.paths,
+        recognize: true,
+      );
+      if (ocr.failed) throw Exception('OCR');
+      final text = ocr.text ?? '';
       if (text.isEmpty) {
         if (!mounted) return;
         setState(() {
@@ -851,10 +1054,7 @@ class _OcrSheetState extends State<_OcrSheet> {
       child: SizedBox(
         height: height,
         width: double.infinity,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: _content(),
-        ),
+        child: Padding(padding: const EdgeInsets.all(16), child: _content()),
       ),
     );
   }
@@ -882,10 +1082,7 @@ class _OcrSheetState extends State<_OcrSheet> {
           if (_notFound) const Text('Metin bulunamadı'),
           if (_error != null) Text(_error!),
           if (_notFound || _error != null) const SizedBox(height: 16),
-          ElevatedButton(
-            onPressed: _run,
-            child: const Text('OCR çalıştır'),
-          ),
+          ElevatedButton(onPressed: _run, child: const Text('OCR çalıştır')),
         ],
       ),
     );
