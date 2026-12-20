@@ -12,7 +12,9 @@ class ImageOps {
   ImageOps._();
 
   static Future<ui.Image> _decodeFile(String path) async {
-    final codec = await ui.instantiateImageCodec(await File(path).readAsBytes());
+    final codec = await ui.instantiateImageCodec(
+      await File(path).readAsBytes(),
+    );
     final frame = await codec.getNextFrame();
     codec.dispose();
     return frame.image;
@@ -27,11 +29,9 @@ class ImageOps {
   ) async {
     const pageW = 2480.0;
     const pageH = 3508.0;
+    const margin = 150.0;
     const gap = 100.0;
-    // ID-1 nominal width 85.60 mm, at 300 dpi.
-    const boxW = 85.60 * 300 / 25.4;
-    const boxH = 53.98 * 300 / 25.4;
-    const startX = (pageW - 2 * boxW - gap) / 2;
+    const boxW = (pageW - 2 * margin - gap) / 2; // 1040
 
     ui.Image? front;
     ui.Image? back;
@@ -56,11 +56,9 @@ class ImageOps {
       final cards = [front, back];
       for (var i = 0; i < 2; i++) {
         final img = cards[i];
-        final scale = math.min(boxW / img.width, boxH / img.height);
-        final w = img.width * scale;
-        final h = img.height * scale;
-        final left = startX + i * (boxW + gap) + (boxW - w) / 2;
-        final dst = ui.Rect.fromLTWH(left, (pageH - h) / 2, w, h);
+        final h = boxW * img.height / img.width;
+        final left = margin + i * (boxW + gap);
+        final dst = ui.Rect.fromLTWH(left, (pageH - h) / 2, boxW, h);
         canvas.drawImageRect(
           img,
           ui.Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
@@ -75,7 +73,10 @@ class ImageOps {
       picture.dispose();
       final data = await result.toByteData(format: ui.ImageByteFormat.png);
       if (data == null) throw Exception('Görüntü işlenemedi');
-      final png = data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+      final png = data.buffer.asUint8List(
+        data.offsetInBytes,
+        data.lengthInBytes,
+      );
 
       mat = await cv.imdecodeAsync(png, cv.IMREAD_COLOR);
       params = cv.VecI32.fromList([cv.IMWRITE_JPEG_QUALITY, 90]);
@@ -139,7 +140,9 @@ class ImageOps {
         canvas.translate(w / 2, h / 2);
         canvas.rotate(-30 * math.pi / 180);
         painter.paint(
-            canvas, ui.Offset(-painter.width / 2, -painter.height / 2));
+          canvas,
+          ui.Offset(-painter.width / 2, -painter.height / 2),
+        );
         canvas.restore();
         painter.dispose();
       }
@@ -155,8 +158,9 @@ class ImageOps {
           ..style = ui.PaintingStyle.stroke;
         if (s.points.length == 1) {
           final p = s.points.first;
-          canvas.drawPoints(
-              ui.PointMode.points, [ui.Offset(p.dx * w, p.dy * h)], paint);
+          canvas.drawPoints(ui.PointMode.points, [
+            ui.Offset(p.dx * w, p.dy * h),
+          ], paint);
           continue;
         }
         final path = ui.Path()
@@ -169,21 +173,29 @@ class ImageOps {
 
       // İmzalar: en üstte, şeffaf PNG.
       for (final sig in signatures) {
-        final sigCodec =
-            await ui.instantiateImageCodec(await File(sig.imagePath).readAsBytes());
+        final sigCodec = await ui.instantiateImageCodec(
+          await File(sig.imagePath).readAsBytes(),
+        );
         final sigFrame = await sigCodec.getNextFrame();
         final sigImg = sigFrame.image;
         sigCodec.dispose();
         final dw = sig.width * w;
         final dh = dw * sigImg.height / sigImg.width;
+        canvas.save();
+        canvas.translate(sig.cx * w, sig.cy * h);
+        canvas.rotate(sig.turns * math.pi / 2);
         canvas.drawImageRect(
           sigImg,
           ui.Rect.fromLTWH(
-              0, 0, sigImg.width.toDouble(), sigImg.height.toDouble()),
-          ui.Rect.fromCenter(
-              center: ui.Offset(sig.cx * w, sig.cy * h), width: dw, height: dh),
+            0,
+            0,
+            sigImg.width.toDouble(),
+            sigImg.height.toDouble(),
+          ),
+          ui.Rect.fromCenter(center: ui.Offset.zero, width: dw, height: dh),
           ui.Paint()..filterQuality = ui.FilterQuality.high,
         );
+        canvas.restore();
         sigImg.dispose();
       }
 
@@ -192,7 +204,10 @@ class ImageOps {
       picture.dispose();
       final data = await result.toByteData(format: ui.ImageByteFormat.png);
       if (data == null) throw Exception('Görüntü işlenemedi');
-      final png = data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+      final png = data.buffer.asUint8List(
+        data.offsetInBytes,
+        data.lengthInBytes,
+      );
 
       mat = await cv.imdecodeAsync(png, cv.IMREAD_COLOR);
       params = cv.VecI32.fromList([cv.IMWRITE_JPEG_QUALITY, 90]);
