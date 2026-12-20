@@ -1,5 +1,4 @@
 import 'dart:ffi' as ffi;
-import 'dart:io';
 import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -7,29 +6,23 @@ import 'dart:ui' show Offset;
 
 import 'package:opencv_dart/opencv_dart.dart' as cv;
 
+import 'paper_check.dart';
 import 'session.dart' show EditFilter;
-import 'document_detector.dart';
-import 'document_geometry.dart';
-import 'manual_crop.dart' show CropGeometry;
 
 class CvService {
+  /// Kırpmasız sayfa: görüntünün dört köşesi.
+  static const List<Offset> fullPage = [
+    Offset(0, 0),
+    Offset(1, 0),
+    Offset(1, 1),
+    Offset(0, 1),
+  ];
+
   CvService._();
 
   /// Belge köşelerini bulur: normalize (0–1), sıra: sol-üst, sağ-üst, sağ-alt, sol-alt.
   /// Bulunamazsa null.
   static Future<List<Offset>?> detectQuad(String imagePath) async {
-    // Preserve the low-contrast receipt detection pipeline from the previous release.
-    // It operates on the captured image, not the lower resolution camera preview.
-    final bytes = await File(imagePath).readAsBytes();
-    try {
-      return await Isolate.run(() => DocumentDetector.detectBytes(bytes));
-    } catch (_) {
-      // Native API errors on a device may still allow the simpler async pipeline.
-      return _detectQuadFallback(imagePath);
-    }
-  }
-
-  static Future<List<Offset>?> _detectQuadFallback(String imagePath) async {
     cv.Mat? src;
     cv.Mat? small;
     cv.Mat? gray;
@@ -111,8 +104,15 @@ class CvService {
 
       // Not: Mat.data bu paket sürümünde çalışmıyor (cv_Mat_total yok), medyan
       // yerine sabit eşik çiftleri sırayla denenir.
-      const configs = <(double, double)>[(50.0, 150.0), (25.0, 75.0), (100.0, 250.0)];
+      const configs = <(double, double)>[
+        (50.0, 150.0),
+        (25.0, 75.0),
+        (100.0, 250.0),
+      ];
       final minArea = 0.12 * w * h;
+      final pixels = Uint8List.fromList(
+        blurred.dataPtr.cast<ffi.Uint8>().asTypedList(w * h),
+      );
 
       for (final (t1, t2) in configs) {
         cv.Mat? edges;
@@ -126,13 +126,12 @@ class CvService {
             closed = await cv.dilateAsync(edges, kernel);
           }
 
-          final (contours, hierarchy) = await cv.findContoursAsync(
+          final (contours, _) = await cv.findContoursAsync(
             closed,
             cv.RETR_LIST,
             cv.CHAIN_APPROX_SIMPLE,
           );
 
-          try {
           // Alana göre sırala, ilk 5.
           final scored = <(cv.VecPoint, double)>[];
           for (final c in contours) {
@@ -144,7 +143,16 @@ class CvService {
           var bestTouch = 99;
           for (final (contour, _) in scored.take(5)) {
             final cand = await _quadFromContour(contour, minArea);
-            if (cand == null) continue;
+            if (cand == null ||
+                !looksLikePaper(
+                  pixels,
+                  w,
+                  h,
+                  _order(cand),
+                  darkerInside: true,
+                )) {
+              continue;
+            }
             final tc = _borderTouches(cand, w, h);
             if (tc < bestTouch) {
               best = cand;
@@ -155,11 +163,7 @@ class CvService {
           if (best != null) {
             final q = best;
             // Sıralama piksel koordinatında, sonra normalize.
-            return DocumentGeometry.orderNormalized([for (final o in _order(q)) Offset(o.dx / (w - 1), o.dy / (h - 1))]);
-          }
-          } finally {
-            contours.dispose();
-            hierarchy.dispose();
+            return [for (final o in _order(q)) Offset(o.dx / w, o.dy / h)];
           }
         } finally {
           edges?.dispose();
@@ -189,17 +193,15 @@ class CvService {
 
     final hull = _hull([for (final p in contour) (p.x, p.y)]);
     if (hull.length < 4) return null;
-    final hv = cv.VecPoint.fromList([for (final p in hull) cv.Point(p.$1, p.$2)]);
-    try {
-      final hPeri = await cv.arcLengthAsync(hv, true);
-      for (final k in eps) {
-        final q = await _tryApprox(hv, k * hPeri, minArea);
-        if (q != null) return q;
-      }
-      return null;
-    } finally {
-      hv.dispose();
+    final hv = cv.VecPoint.fromList([
+      for (final p in hull) cv.Point(p.$1, p.$2),
+    ]);
+    final hPeri = await cv.arcLengthAsync(hv, true);
+    for (final k in eps) {
+      final q = await _tryApprox(hv, k * hPeri, minArea);
+      if (q != null) return q;
     }
+    return null;
   }
 
   static Future<List<Offset>?> _tryApprox(
@@ -208,14 +210,11 @@ class CvService {
     double minArea,
   ) async {
     final approx = await cv.approxPolyDPAsync(contour, epsilon, true);
-    try {
-      if (approx.length != 4 || !cv.isContourConvex(approx)) return null;
-      final area = await cv.contourAreaAsync(approx);
-      if (area < minArea) return null;
-      return [for (final pt in approx) Offset(pt.x.toDouble(), pt.y.toDouble())];
-    } finally {
-      approx.dispose();
-    }
+    if (approx.length != 4) return null;
+    if (!cv.isContourConvex(approx)) return null;
+    final area = await cv.contourAreaAsync(approx);
+    if (area < minArea) return null;
+    return [for (final pt in approx) Offset(pt.x.toDouble(), pt.y.toDouble())];
   }
 
   /// Kontur alani (shoelace, saf Dart; native cagri yok).
@@ -247,8 +246,10 @@ class CvService {
 
   /// Dışbükey zarf (monotone chain).
   static List<(int, int)> _hull(List<(int, int)> pts) {
-    final p = [...pts]..sort(
-        (a, b) => a.$1 != b.$1 ? a.$1.compareTo(b.$1) : a.$2.compareTo(b.$2));
+    final p = [...pts]
+      ..sort(
+        (a, b) => a.$1 != b.$1 ? a.$1.compareTo(b.$1) : a.$2.compareTo(b.$2),
+      );
     if (p.length < 3) return p;
     int cross((int, int) o, (int, int) a, (int, int) b) =>
         (a.$1 - o.$1) * (b.$2 - o.$2) - (a.$2 - o.$2) * (b.$1 - o.$1);
@@ -276,14 +277,13 @@ class CvService {
 
   /// Normalize köşelerle perspektifi düzeltir, JPEG (kalite 90) olarak [outPath]'e yazar.
   /// Köşe sırası: sol-üst, sağ-üst, sağ-alt, sol-alt. En uzun kenar ≤ 3508.
+  /// [turns]: sonucun saat yönünde çeyrek tur sayısı.
   static Future<String> warp(
     String imagePath,
     List<Offset> corners,
-    String outPath,
-  ) async {
-    if (!CropGeometry.isValidNormalized(corners)) {
-      throw ArgumentError('Geçerli dört belge köşesi seçin.');
-    }
+    String outPath, {
+    int turns = 0,
+  }) async {
     cv.Mat? src;
     cv.Mat? matrix;
     cv.Mat? dst;
@@ -294,13 +294,19 @@ class CvService {
       src = await cv.imreadAsync(imagePath);
       if (src.isEmpty) throw Exception('Görüntü okunamadı: $imagePath');
 
-      final w = (src.cols - 1).toDouble();
-      final h = (src.rows - 1).toDouble();
-      final p = [for (final c in corners) Offset(c.dx * w, c.dy * h)];
+      final w = src.cols.toDouble();
+      final h = src.rows.toDouble();
+      // Döndürme: çıktının sol-üst köşesi olarak bir önceki köşeden başla.
+      final p = [
+        for (var i = 0; i < 4; i++)
+          Offset(
+            corners[(i - turns) % 4].dx * w,
+            corners[(i - turns) % 4].dy * h,
+          ),
+      ];
 
-      double outW = math.max((p[0] - p[1]).distance, (p[3] - p[2]).distance) + 1;
-      double outH = math.max((p[0] - p[3]).distance, (p[1] - p[2]).distance) + 1;
-      if (outW < 16 || outH < 16) throw ArgumentError('Seçilen alan çok küçük.');
+      double outW = math.max((p[0] - p[1]).distance, (p[3] - p[2]).distance);
+      double outH = math.max((p[0] - p[3]).distance, (p[1] - p[2]).distance);
       final longest = math.max(outW, outH);
       if (longest > 3508) {
         final s = 3508 / longest;
@@ -334,6 +340,59 @@ class CvService {
       to?.dispose();
       params?.dispose();
     }
+  }
+
+  /// Görüntünün gri pikselleri, en uzun kenar ≤ [longest].
+  static Future<({Uint8List bytes, int width, int height})> luma(
+    String imagePath,
+    int longest,
+  ) async {
+    cv.Mat? src;
+    cv.Mat? gray;
+    cv.Mat? small;
+    try {
+      src = await cv.imreadAsync(imagePath);
+      if (src.isEmpty) throw Exception('Görüntü okunamadı: $imagePath');
+      gray = await cv.cvtColorAsync(src, cv.COLOR_BGR2GRAY);
+      final s = longest / math.max(src.cols, src.rows);
+      if (s < 1) {
+        small = await cv.resizeAsync(gray, (
+          math.max(1, (src.cols * s).round()),
+          math.max(1, (src.rows * s).round()),
+        ), interpolation: cv.INTER_AREA);
+      }
+      final out = small ?? gray;
+      return (
+        bytes: Uint8List.fromList(
+          out.dataPtr.cast<ffi.Uint8>().asTypedList(out.rows * out.cols),
+        ),
+        width: out.cols,
+        height: out.rows,
+      );
+    } finally {
+      src?.dispose();
+      gray?.dispose();
+      small?.dispose();
+    }
+  }
+
+  /// Canlı akışta bulunan köşeleri fotoğrafa taşır. İkisi de aynı sensörün
+  /// ortasından kırpılmıştır, yalnız en/boy oranları farklı olabilir
+  /// ([streamRatio], [photoRatio]: kısa kenar / uzun kenar, dik görüntü).
+  static List<Offset> liveToPhoto(
+    List<Offset> quad,
+    double streamRatio,
+    double photoRatio,
+  ) {
+    final sx = math.min(1.0, streamRatio / photoRatio);
+    final sy = math.min(1.0, photoRatio / streamRatio);
+    return [
+      for (final o in quad)
+        Offset(
+          (0.5 + (o.dx - 0.5) * sx).clamp(0.0, 1.0),
+          (0.5 + (o.dy - 0.5) * sy).clamp(0.0, 1.0),
+        ),
+    ];
   }
 
   /// Kırpılmış görüntüye filtre + kontrast uygular, JPEG (kalite 90) bayt döner.
@@ -431,11 +490,10 @@ class CvService {
       var small = src;
       if (longest > 600) {
         final s = 600 / longest;
-        small = await cv.resizeAsync(
-          src,
-          (math.max(1, (src.cols * s).round()), math.max(1, (src.rows * s).round())),
-          interpolation: cv.INTER_AREA,
-        );
+        small = await cv.resizeAsync(src, (
+          math.max(1, (src.cols * s).round()),
+          math.max(1, (src.rows * s).round()),
+        ), interpolation: cv.INTER_AREA);
         mats.add(small);
       }
 
@@ -449,18 +507,21 @@ class CvService {
         mats.add(inv1);
         final dInv = await cv.dilateAsync(inv1, kernel);
         mats.add(dInv);
-        final closed = await cv.convertScaleAbsAsync(dInv, alpha: -1, beta: 255);
+        final closed = await cv.convertScaleAbsAsync(
+          dInv,
+          alpha: -1,
+          beta: 255,
+        );
         mats.add(closed);
         bgList.add(closed);
       }
       bgChannels = cv.VecMat.fromList(bgList);
       final bgSmall = await cv.mergeAsync(bgChannels);
       mats.add(bgSmall);
-      final bg = await cv.resizeAsync(
-        bgSmall,
-        (src.cols, src.rows),
-        interpolation: cv.INTER_LINEAR,
-      );
+      final bg = await cv.resizeAsync(bgSmall, (
+        src.cols,
+        src.rows,
+      ), interpolation: cv.INTER_LINEAR);
       mats.add(bg);
       if (bg.rows != src.rows || bg.cols != src.cols || bg.channels != 3) {
         throw Exception('Arka plan boyutu uyuşmuyor');
@@ -474,7 +535,9 @@ class CvService {
         final tbl = Uint8List(65536);
         for (var s = 0; s < 256; s++) {
           for (var b = 0; b < 256; b++) {
-            tbl[(s << 8) | b] = b == 0 ? 255 : math.min(255, (s * 255 + (b >> 1)) ~/ b);
+            tbl[(s << 8) | b] = b == 0
+                ? 255
+                : math.min(255, (s * 255 + (b >> 1)) ~/ b);
           }
         }
         final sv = ffi.Pointer<ffi.Uint8>.fromAddress(srcAddr).asTypedList(n);
@@ -496,9 +559,12 @@ class CvService {
   static List<Offset> _order(List<Offset> p) {
     final cx = p.fold<double>(0, (s, o) => s + o.dx) / p.length;
     final cy = p.fold<double>(0, (s, o) => s + o.dy) / p.length;
-    final s = [...p]..sort((a, b) => math
-        .atan2(a.dy - cy, a.dx - cx)
-        .compareTo(math.atan2(b.dy - cy, b.dx - cx)));
+    final s = [...p]
+      ..sort(
+        (a, b) => math
+            .atan2(a.dy - cy, a.dx - cx)
+            .compareTo(math.atan2(b.dy - cy, b.dx - cx)),
+      );
     // y aşağı olduğundan artan açı ekranda saat yönüdür: sol-üst, sağ-üst, sağ-alt, sol-alt.
     var start = 0;
     for (var i = 1; i < s.length; i++) {
